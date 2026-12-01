@@ -57,3 +57,5 @@ class PostgresDatabase:
                 LANGUAGE sql IMMUTABLE STRICT AS $$ SELECT strpos(value, part) $$;
             """)
             connection.execute(POSTGRES_SCHEMA)
+            connection.execute("ALTER TABLE oportunidades ADD COLUMN IF NOT EXISTS "
+                               "compatibilidade TEXT CHECK(compatibilidade IS NULL OR compatibilidade::jsonb IS NOT NULL)")

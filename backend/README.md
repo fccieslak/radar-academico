@@ -22,11 +22,10 @@ python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8001
 Abra **http://127.0.0.1:8001/docs** para executar as operações pela documentação
 interativa. OpenAPI: `/openapi.json`. Saúde: `/api/saude`. Encerre com `Ctrl+C`.
 
-A aplicação cria `data/radar.sqlite3` e insere seis editais fictícios baseados
-no frontend. Os prazos são de 90 dias a partir da inserção; reiniciar não
-renova prazos nem sobrescreve dados. Os pesos são proficiência 80 e experiência
-20, além dos critérios eliminatórios com peso zero. Os exemplos exigem
-referência de histórico escolar. Não há conta ou senha predefinida.
+A aplicação cria `data/radar.sqlite3` e insere sete editais fictícios. Os prazos
+são de 90 dias a partir da inserção; reiniciar não renova prazos. Os requisitos
+obrigatórios determinam a elegibilidade; os adicionais e a fórmula de compatibilidade
+são configurados por edital no banco. Não há conta ou senha predefinida.
 
 A porta 8001 evita conflito com o servidor Node do frontend na porta 8000.
 O frontend está integrado à API, incluindo cadastro, login, perfil, filtros,
@@ -42,12 +41,13 @@ Também é possível demonstrar a API pelo `/docs`.
 3. Consulte `GET /api/oportunidades` combinando país Itália, idioma Inglês,
    nível graduação e duração mínima/máxima 6: retorna Milão. Troque o país
    por Japão: retorna lista vazia e orientação para alterar os filtros.
-4. Execute `POST /api/oportunidades/milano/simulacoes`: o perfil recém-criado
-   está incompleto; o resultado lista campos e documentos ausentes.
+4. Consulte `GET /api/oportunidades/milano/elegibilidade`: a conta nova tem
+   perfil incompleto; a resposta lista os dados ausentes sem gravar histórico.
 5. Preencha `PUT /api/perfil` com [examples/perfil.json](examples/perfil.json).
    PUT substitui o perfil inteiro; campos omitidos voltam aos padrões.
-6. Repita a simulação: resultado `compativel`, índice **80%** e candidatura
-   habilitada, mesmo sem experiência adicional na área.
+6. Verifique a elegibilidade novamente e execute `POST /api/oportunidades/milano/simulacoes`:
+   resultado `compativel`, índice **97%** e candidatura habilitada. O cálculo usa
+   experiência na área (100, peso 3), disciplina cursada (100, peso 2) e conceito B (80, peso 1).
 7. Troque I3 por `6.5`: resultado `incompativel`, com justificativa. Remova a
    referência do histórico: `incompleta`, índice nulo e orientação para completar
    o perfil. I3 exatamente 7 e créditos exatamente 40 atendem aos mínimos.
@@ -69,6 +69,7 @@ Requisições prontas: [examples/requisicoes.http](examples/requisicoes.http).
 | GET | /api/oportunidades/filtros | Opções disponíveis nos editais ativos |
 | GET | /api/oportunidades | Catálogo com filtros e paginação |
 | GET | /api/oportunidades/{id} | Detalhes e requisitos |
+| GET | /api/oportunidades/{id}/elegibilidade | Consulta requisitos obrigatórios, sem salvar simulação |
 | POST | /api/oportunidades/{id}/simulacoes | Calcula e registra resultado |
 | GET | /api/simulacoes | Histórico do próprio usuário |
 | GET | /api/simulacoes/{id} | Resultado e snapshots preservados |
@@ -92,7 +93,7 @@ válida sem correspondência retorna 200, lista vazia e mensagem. Valores de
 país/área/bolsa não cadastrados também resultam em lista vazia.
 
 O perfil contém curso, área, nível, I3 (0–10), proficiências A1–C2, experiências,
-disciplinas e referências documentais. Créditos podem ser percentual (0–100)
+disciplinas, conceitos por disciplina e referências documentais. Créditos podem ser percentual (0–100)
 ou `creditos_concluidos` e `creditos_totais` juntos, nunca as duas fontes.
 Na contagem, o percentual é calculado sem arredondar antes da comparação.
 `experiencias=null` significa não informado; `[]` significa nenhuma experiência.
@@ -104,12 +105,24 @@ e eventualmente `chave`. Campos: `nivel`, `i3`, `creditos`, `idioma`,
 `experiencia`, `disciplina`, `documento`. A chave identifica a disciplina,
 o documento ou uma língua específica. Obrigatoriedade é explícita.
 
-O resultado separa elegibilidade e pontuação, com critérios atendidos,
-não atendidos e ausentes, justificativa, percentual binário, pontos e contribuição.
-O índice é 100 × pesos atendidos / pesos totais, arredondado com meio ponto
-para cima. Dado obrigatório ausente gera `incompleta` e índice nulo. Sem
-pendências, requisito obrigatório insuficiente gera `incompativel`; atender
-todos gera `compativel`, mesmo sem adicionais. Sem pesos positivos, índice nulo.
+O perfil aceita `conceitos`, um mapa de disciplina cursada para A, B, C, D ou FF.
+Nomes são comparados sem diferenciar acentos e maiúsculas; conceitos para disciplinas
+não cursadas são rejeitados. Perfis antigos sem o campo continuam válidos.
+
+O edital pode informar `compatibilidade` com `formula` (`aritmetica`, `ponderada`
+ou `geometrica`) e `criterios`. Um critério `area` define `rotulo` e `peso`;
+um critério `disciplina` define `rotulo`, `disciplina`, `pesoExperiencia` e
+`pesoDesempenho`. Pesos são positivos e usados somente na média ponderada.
+A dimensão de experiência é binária; desempenho usa A=100, B=80, C=60 e D/FF=0.
+Disciplina não cursada ou conceito ausente gera desempenho 0, sem afetar elegibilidade.
+
+A pontuação usa apenas os critérios adicionais, arredondando meio ponto para cima.
+Sem adicionais, o índice é nulo (não aplicável); na média geométrica, qualquer
+pontuação zero resulta em índice zero. O resultado inclui `formula` e `calculo`.
+Dado obrigatório ausente gera `incompleta` e índice nulo. Requisito obrigatório
+insuficiente gera `incompativel`; atender todos gera `compativel`.
+Editais antigos sem configuração usam os adicionais de `requisitos` e média ponderada.
+Simulações antigas mantêm seus valores e snapshots originais, sem recálculo.
 O índice mede aderência; não estima probabilidade de aprovação. A API retorna
 a habilitação, sem executar o processo de candidatura.
 
@@ -129,7 +142,7 @@ e edital; editar dados não modifica simulações passadas.
 | RADAR_CORS_ORIGINS | http://127.0.0.1:8000,http://localhost:8000 | Origens autorizadas, separadas por vírgula |
 
 SQLite usa transações, chaves estrangeiras e WAL. Tabelas: `usuarios`, `perfis`,
-`sessoes`, `oportunidades`, `simulacoes`; schema v1. Senhas usam PBKDF2-SHA256
+`sessoes`, `oportunidades`, `simulacoes`; schema SQLite v2. A migração acrescenta a configuração de compatibilidade sem apagar dados. O seed preenche configurações ausentes dos editais iniciais e preserva as já cadastradas, os prazos e os demais atributos. Senhas usam PBKDF2-SHA256
 com 600.000 iterações e salt individual. Somente o hash dos tokens fica no
 banco. Arquivos SQLite e `.venv` são ignorados pelo Git. Recuperação de senha,
 confirmação de e-mail e administração de editais ficam fora do recorte acadêmico.

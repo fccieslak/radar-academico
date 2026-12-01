@@ -6,11 +6,13 @@ import re
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from .domain import LANGUAGE_LEVELS, ACADEMIC_LEVELS, LANGUAGES
+from .domain import LANGUAGE_LEVELS, ACADEMIC_LEVELS, LANGUAGES, normalize
 
 Level = Literal["graduação", "pós-graduação"]
 LanguageLevel = Literal["A1", "A2", "B1", "B2", "C1", "C2"]
 Language = Literal["Inglês", "Espanhol", "Francês", "Alemão", "Italiano", "Português"]
+Grade = Literal["A", "B", "C", "D", "FF"]
+Formula = Literal["aritmetica", "ponderada", "geometrica"]
 Text = Annotated[str, Field(min_length=1, max_length=200)]
 Reference = Annotated[str, Field(min_length=1, max_length=1000)]
 SQLITE_MAX_INTEGER = 9_223_372_036_854_775_807
@@ -77,6 +79,7 @@ class Profile(Model):
     idiomas: dict[Language, LanguageLevel] = Field(default_factory=dict)
     experiencias: list[Text] | None = Field(default=None, max_length=100)
     disciplinas: list[Text] | None = Field(default=None, max_length=200)
+    conceitos: dict[Text, Grade] = Field(default_factory=dict, max_length=200)
     documentos: dict[Text, Reference] = Field(default_factory=dict, max_length=50)
 
     @field_validator("i3", "creditos", "creditos_concluidos", "creditos_totais", mode="before")
@@ -95,6 +98,16 @@ class Profile(Model):
                 raise ValueError("Use percentual ou contagem de créditos, não ambos.")
             if self.creditos_concluidos > self.creditos_totais:
                 raise ValueError("Créditos concluídos não podem exceder o total.")
+        return self
+
+    @model_validator(mode="after")
+    def grades_for_completed_subjects(self):
+        subjects = {normalize(name) for name in self.disciplinas or []}
+        keys = [normalize(name) for name in self.conceitos]
+        if len(keys) != len(set(keys)):
+            raise ValueError("Informe apenas um conceito por disciplina.")
+        if any(name not in subjects for name in keys):
+            raise ValueError("Conceitos devem corresponder às disciplinas cursadas.")
         return self
 
 
@@ -134,7 +147,7 @@ class Pagination(Model):
 
 
 class Criterion(Model):
-    campo: Literal["nivel", "i3", "creditos", "idioma", "experiencia", "disciplina", "documento"]
+    campo: Literal["nivel", "i3", "creditos", "idioma", "experiencia", "disciplina", "desempenho", "documento"]
     rotulo: Text
     esperado: str | float
     obrigatorio: bool
@@ -155,11 +168,34 @@ class Criterion(Model):
             raise ValueError("Experiência/disciplina deve exigir Sim ou Não.")
         elif self.campo == "documento" and self.esperado != "Presente":
             raise ValueError("Documento deve exigir Presente.")
-        if self.campo in ("documento", "disciplina") and not self.chave:
+        elif self.campo == "desempenho" and (self.esperado != "A" or self.obrigatorio):
+            raise ValueError("Desempenho usa a escala de conceitos A–FF como critério adicional.")
+        if self.campo in ("documento", "disciplina", "desempenho") and not self.chave:
             raise ValueError("Documento/disciplina deve identificar a chave avaliada.")
         if self.campo == "idioma" and self.chave is not None and self.chave not in LANGUAGES:
             raise ValueError("Chave de idioma inválida.")
         return self
+
+
+class AreaCriterion(Model):
+    tipo: Literal["area"]
+    rotulo: Text
+    peso: float = Field(default=1, gt=0)
+
+
+class SubjectCriterion(Model):
+    tipo: Literal["disciplina"]
+    rotulo: Text
+    disciplina: Text
+    pesoExperiencia: float = Field(default=1, gt=0)
+    pesoDesempenho: float = Field(default=1, gt=0)
+
+
+class Compatibility(Model):
+    formula: Formula = "aritmetica"
+    criterios: list[Annotated[AreaCriterion | SubjectCriterion, Field(discriminator="tipo")]] = Field(
+        default_factory=list, max_length=100,
+    )
 
 
 class Opportunity(Model):
@@ -179,6 +215,7 @@ class Opportunity(Model):
     ativa: bool
     data_limite: date
     requisitos: list[Criterion] = Field(min_length=1)
+    compatibilidade: Compatibility | None = None
 
 
 class Catalog(Model):
@@ -207,6 +244,15 @@ class CriterionResult(Criterion):
     contribuicao_percentual: float
 
 
+class Eligibility(Model):
+    situacao: Literal["incompleta", "elegivel", "nao_elegivel"]
+    criterios: list[CriterionResult]
+    atendidos: list[CriterionResult]
+    nao_atendidos: list[CriterionResult]
+    ausentes: list[CriterionResult]
+    perfil_snapshot: Profile
+
+
 class Simulation(Model):
     id: str
     usuario_id: str
@@ -221,6 +267,8 @@ class Simulation(Model):
     completar_perfil: bool
     peso_total: float
     pontos_obtidos: float
+    formula: Formula = "ponderada"
+    calculo: str = ""
     criterios: list[CriterionResult]
     atendidos: list[CriterionResult]
     nao_atendidos: list[CriterionResult]

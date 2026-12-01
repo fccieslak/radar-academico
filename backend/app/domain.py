@@ -2,10 +2,12 @@
 
 from datetime import date, datetime
 from decimal import Decimal, ROUND_HALF_UP
+from math import prod
 import unicodedata
 from zoneinfo import ZoneInfo
 
 LANGUAGE_LEVELS = ("A1", "A2", "B1", "B2", "C1", "C2")
+GRADE_POINTS = {"A": 100, "B": 80, "C": 60, "D": 0, "FF": 0}
 ACADEMIC_LEVELS = ("graduação", "pós-graduação")
 LANGUAGES = ("Inglês", "Espanhol", "Francês", "Alemão", "Italiano", "Português")
 AREAS = (
@@ -54,6 +56,12 @@ def criterion_value(profile: dict, opportunity: dict, criterion: dict):
         return "Sim" if normalize(expected) in {normalize(v) for v in values} else "Não"
     if field == "documento":
         return profile.get("documentos", {}).get(key)
+    if field == "desempenho":
+        subjects = {normalize(name) for name in profile.get("disciplinas") or []}
+        if normalize(key) not in subjects:
+            return None
+        return next((grade for name, grade in profile.get("conceitos", {}).items()
+                     if normalize(name) == normalize(key)), None)
     return profile.get(field)
 
 
@@ -81,26 +89,83 @@ def evaluate_criterion(profile: dict, opportunity: dict, criterion: dict) -> dic
         kind = "obrigatório" if criterion["obrigatorio"] else "adicional"
         explanation = (f"Requisito {kind} não atendido: {criterion['rotulo']}; "
                        f"exigido: {expected}; valor registrado: {value}.")
+    percentage = 100 if meets else 0
+    if field == "desempenho":
+        percentage = GRADE_POINTS.get(value, 0)
+        explanation = (f"Conceito {value}: {percentage}%." if value is not None else
+                       "Conceito não informado ou disciplina não cursada: 0%.")
     return {**criterion, "estado": state, "valor": value, "justificativa": explanation,
-            "percentual": 100 if meets else 0,
-            "pontos_obtidos": criterion.get("peso", 0) if meets else 0}
+            "percentual": percentage,
+            "pontos_obtidos": criterion.get("peso", 0) * percentage / 100,
+            "contribuicao_percentual": 0}
+
+
+def eligibility(profile: dict, opportunity: dict) -> dict:
+    required = [evaluate_criterion(profile, opportunity, c)
+                for c in opportunity["requisitos"] if c["obrigatorio"]]
+    absent = [c for c in required if c["estado"] == "ausente"]
+    failed = [c for c in required if c["estado"] == "não atendido"]
+    return {"situacao": "incompleta" if absent else "nao_elegivel" if failed else "elegivel",
+            "criterios": required,
+            "atendidos": [c for c in required if c["estado"] == "atendido"],
+            "nao_atendidos": failed, "ausentes": absent}
+
+
+def additional_criteria(opportunity: dict) -> tuple[str, list[dict]]:
+    config = opportunity.get("compatibilidade")
+    if config is None:
+        return "ponderada", [c for c in opportunity["requisitos"] if not c["obrigatorio"]]
+    criteria = []
+    for item in config["criterios"]:
+        common = {"obrigatorio": False, "rotulo": item["rotulo"]}
+        if item["tipo"] == "area":
+            criteria.append({**common, "campo": "experiencia", "esperado": "Sim",
+                             "peso": item.get("peso", 1)})
+        else:
+            criteria.extend([
+                {**common, "campo": "disciplina", "chave": item["disciplina"],
+                 "rotulo": f"{item['rotulo']} · Experiência", "esperado": "Sim",
+                 "peso": item.get("pesoExperiencia", 1)},
+                {**common, "campo": "desempenho", "chave": item["disciplina"],
+                 "rotulo": f"{item['rotulo']} · Desempenho", "esperado": "A",
+                 "peso": item.get("pesoDesempenho", 1)},
+            ])
+    return config["formula"], criteria
 
 
 def simulate(profile: dict, opportunity: dict) -> dict:
-    criteria = [evaluate_criterion(profile, opportunity, c) for c in opportunity["requisitos"]]
+    formula, additional = additional_criteria(opportunity)
+    criteria = [evaluate_criterion(profile, opportunity, {**c, "peso": 0})
+                for c in opportunity["requisitos"] if c["obrigatorio"]]
+    criteria += [evaluate_criterion(profile, opportunity, c) for c in additional]
     required = [c for c in criteria if c["obrigatorio"]]
     incomplete = any(c["estado"] == "ausente" for c in required)
     failed = any(c["estado"] == "não atendido" for c in required)
     eligible = not incomplete and not failed
-    weight = sum(Decimal(str(c.get("peso", 0))) for c in criteria)
-    obtained = sum(Decimal(str(c["pontos_obtidos"])) for c in criteria)
-    index = None if incomplete or not weight else int(
-        (obtained * 100 / weight).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
-    )
+    scored = [c for c in criteria if not c["obrigatorio"]]
+    if formula != "ponderada":
+        for criterion in scored:
+            criterion["peso"] = 1
+            criterion["pontos_obtidos"] = criterion["percentual"] / 100
+    weight = sum(Decimal(str(c.get("peso", 0))) for c in scored)
+    obtained = sum(Decimal(str(c["pontos_obtidos"])) for c in scored)
+    raw = obtained * 100 / weight if weight else None
+    calculation = ""
+    if raw is not None:
+        if formula == "geometrica":
+            scores = [c["percentual"] for c in scored]
+            raw = Decimal(str(prod(score / 100 for score in scores) ** (1 / len(scores)) * 100))
+            calculation = f"Raiz de ordem {len(scores)} de ({' × '.join(str(s) for s in scores)})"
+        elif formula == "aritmetica":
+            calculation = f"({' + '.join(str(c['percentual']) for c in scored)}) ÷ {len(scored)}"
+        else:
+            terms = ' + '.join(f"{c['percentual']}×{c['peso']:g}" for c in scored)
+            calculation = f"({terms}) ÷ {weight:g}"
+    index = None if incomplete or raw is None else int(raw.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
     for criterion in criteria:
         criterion["contribuicao_percentual"] = (
             float((Decimal(str(criterion["pontos_obtidos"])) * 100 / weight)
-                  .quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)) if weight else 0
+                  .quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)) if weight and formula != "geometrica" else 0
         )
     status = "incompleta" if incomplete else "compativel" if eligible else "incompativel"
     label = {"incompleta": "Avaliação incompleta", "compativel": "Elegível",
@@ -109,6 +174,7 @@ def simulate(profile: dict, opportunity: dict) -> dict:
             "incompleta": incomplete, "elegivel": eligible,
             "candidatura_habilitada": eligible, "completar_perfil": incomplete,
             "peso_total": float(weight), "pontos_obtidos": float(obtained),
+            "formula": formula, "calculo": calculation,
             "criterios": criteria,
             "atendidos": [c for c in criteria if c["estado"] == "atendido"],
             "nao_atendidos": [c for c in criteria if c["estado"] == "não atendido"],

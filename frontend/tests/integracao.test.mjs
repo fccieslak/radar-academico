@@ -69,21 +69,26 @@ test('cliente JavaScript conversa com API real: conta, filtros, perfil, simulaç
     assert.equal(catalogo.itens[0].id, 'milano');
     assert.equal((await api('/oportunidades/milano')).universidade, 'Politecnico di Milano');
     assert.equal((await api('/oportunidades?pais=Jap%C3%A3o')).total, 0);
+    assert.equal((await api('/oportunidades/milano/elegibilidade')).situacao, 'incompleta');
+    assert.equal((await api('/simulacoes')).total, 0);
     const primeira = await api('/oportunidades/milano/simulacoes', { method: 'POST' });
     assert.equal(primeira.situacao, 'incompleta');
     const perfil = { nome: 'Estudante', curso: 'Engenharia de Software', area: 'Engenharia e Tecnologia',
       nivel: 'graduação', i3: 8.4, creditos: 58, creditos_concluidos: null, creditos_totais: null,
-      idiomas: { Inglês: 'B2' }, experiencias: [], disciplinas: [], documentos: { historico_escolar: 'historico.pdf' } };
+      idiomas: { Inglês: 'B2' }, experiencias: ['Engenharia e Tecnologia'], disciplinas: ['Aprendizado de Máquina'],
+      conceitos: { 'Aprendizado de Máquina': 'B' }, documentos: { historico_escolar: 'historico.pdf' } };
     await api('/perfil', { method: 'PUT', body: perfil });
     assert.equal((await api('/perfil')).i3, 8.4);
+    assert.deepEqual((await api('/perfil')).conceitos, perfil.conceitos);
+    assert.equal((await api('/oportunidades/milano/elegibilidade')).situacao, 'elegivel');
     const segunda = await api('/oportunidades/milano/simulacoes', { method: 'POST' });
-    assert.equal(segunda.indice, 80);
+    assert.equal(segunda.indice, 97);
     assert.equal(segunda.candidatura_habilitada, true);
     assert.equal((await api(`/simulacoes/${primeira.id}`)).situacao, 'incompleta');
     assert.equal((await api('/simulacoes')).total, 2);
     await api('/perfil', { method: 'PUT', body: { ...perfil, i3: 6.5 } });
     assert.equal((await api('/oportunidades/milano/simulacoes', { method: 'POST' })).situacao, 'incompativel');
-    assert.equal((await api(`/simulacoes/${segunda.id}`)).indice, 80);
+    assert.equal((await api(`/simulacoes/${segunda.id}`)).indice, 97);
     await api('/perfil', { method: 'PUT', body: { ...perfil, documentos: {} } });
     assert.equal((await api('/oportunidades/milano/simulacoes', { method: 'POST' })).situacao, 'incompleta');
     assert.equal(await api('/auth/logout', { method: 'POST' }), null);

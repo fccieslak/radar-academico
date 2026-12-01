@@ -2,15 +2,7 @@ import { areas, idiomas, niveisIdioma } from './dados.js';
 import { imagens } from './imagens.js';
 import { api, ApiError, lerToken, salvarToken, limparSessao, pedirLogin, destinoSeguro } from './api.js';
 
-import { MODO_USA_PERFIL_EXEMPLO } from './config.js';
-import { PERFIL_EXEMPLO, CONCEITOS_EXEMPLO } from './perfil-exemplo.js';
-import { FORMULAS, configuracaoDoEdital, dimensoesDoCriterio, avaliarCriteriosAdicionais, consolidar } from './compatibilidade.js';
-
-// Modo mock: grava o perfil de exemplo na conta antes de consultar/simular.
-async function aplicarPerfilExemplo() {
-  if (!MODO_USA_PERFIL_EXEMPLO) return;
-  await api('/perfil', { method: 'PUT', body: PERFIL_EXEMPLO });
-}
+import { FORMULAS, dimensoesDoCriterio } from './compatibilidade.js';
 
 const $ = seletor => document.querySelector(seletor);
 const $$ = (seletor, raiz = document) => [...raiz.querySelectorAll(seletor)];
@@ -411,60 +403,7 @@ function normalizar(texto) {
     .trim();
 }
 
-function obterValorPerfil(perfilAluno, criterio, editalObj) {
-  if (!perfilAluno) return null;
-  const campo = criterio.campo;
-  const chave = criterio.chave;
-  if (campo === 'nivel') return perfilAluno.nivel ?? null;
-  if (campo === 'i3') return perfilAluno.i3 ?? null;
-  if (campo === 'creditos') {
-    if (perfilAluno.creditos_totais) {
-      return Number((perfilAluno.creditos_concluidos * 100 / perfilAluno.creditos_totais).toFixed(2));
-    }
-    return perfilAluno.creditos ?? null;
-  }
-  if (campo === 'idioma') {
-    return perfilAluno.idiomas?.[chave || editalObj.idioma] ?? null;
-  }
-  if (campo === 'experiencia') {
-    if (perfilAluno.experiencias === null || perfilAluno.experiencias === undefined) return null;
-    const alvo = normalizar(chave || editalObj.area);
-    const tem = (perfilAluno.experiencias || []).some(exp => normalizar(exp) === alvo);
-    return tem ? 'Sim' : 'Não';
-  }
-  if (campo === 'disciplina') {
-    if (perfilAluno.disciplinas === null || perfilAluno.disciplinas === undefined) return null;
-    const alvo = normalizar(chave);
-    const tem = (perfilAluno.disciplinas || []).some(disc => normalizar(disc) === alvo);
-    return tem ? 'Sim' : 'Não';
-  }
-  if (campo === 'documento') {
-    return perfilAluno.documentos?.[chave] ?? null;
-  }
-  return perfilAluno[campo] ?? null;
-}
-
-function avaliarPrevia(criterio, valor) {
-  if (valor === null || valor === undefined || valor === '') return 'ausente';
-  const campo = criterio.campo;
-  const esperado = criterio.esperado;
-  if (campo === 'i3' || campo === 'creditos') {
-    return Number(valor) >= Number(esperado) ? 'atendido' : 'não atendido';
-  }
-  if (campo === 'idioma') {
-    const niveis = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
-    const idxPerfil = niveis.indexOf(valor);
-    const idxEsp = niveis.indexOf(esperado);
-    if (idxPerfil === -1) return 'ausente';
-    return idxPerfil >= idxEsp ? 'atendido' : 'não atendido';
-  }
-  if (campo === 'documento') {
-    return String(valor).trim() ? 'atendido' : 'ausente';
-  }
-  return normalizar(valor) === normalizar(esperado) ? 'atendido' : 'não atendido';
-}
-
-function cartaoDetalhesCriterio(criterio, perfilAluno, editalObj) {
+function cartaoDetalhesCriterio(criterio, avaliado = false) {
   const item = document.createElement('div');
   item.className = 'radar-card-criterio';
 
@@ -484,7 +423,7 @@ function cartaoDetalhesCriterio(criterio, perfilAluno, editalObj) {
   corpo.className = 'flex flex-col gap-1.5 text-body-sm text-on-surface-variant my-1';
 
   const linhaExigido = document.createElement('p');
-  linhaExigido.innerHTML = `<strong>Exigência do edital:</strong> ${textoCriterio(criterio, criterio.esperado)}`;
+  linhaExigido.textContent = `Exigência do edital: ${textoCriterio(criterio, criterio.esperado)}`;
   corpo.append(linhaExigido);
 
   if (criterio.peso && !criterio.obrigatorio) {
@@ -493,10 +432,10 @@ function cartaoDetalhesCriterio(criterio, perfilAluno, editalObj) {
     corpo.append(linhaPeso);
   }
 
-  // Comparação com perfil do aluno (se logado)
-  if (perfilAluno) {
-    const valorPerfil = obterValorPerfil(perfilAluno, criterio, editalObj);
-    const estado = avaliarPrevia(criterio, valorPerfil);
+  // O estado e o valor comparado são fornecidos pela API.
+  if (avaliado) {
+    const valorPerfil = criterio.valor;
+    const estado = criterio.estado;
     item.dataset.estado = estado;
 
     const linhaPerfil = document.createElement('div');
@@ -504,7 +443,7 @@ function cartaoDetalhesCriterio(criterio, perfilAluno, editalObj) {
 
     const textoVal = document.createElement('span');
     textoVal.className = 'text-body-sm';
-    textoVal.innerHTML = `<strong>No seu perfil:</strong> ${textoCriterio(criterio, valorPerfil)}`;
+    textoVal.textContent = `No seu perfil: ${textoCriterio(criterio, valorPerfil)}`;
 
     const statusBadge = document.createElement('span');
     if (estado === 'atendido') {
@@ -568,7 +507,6 @@ function conectarSimulacao(botao) {
     botao.setAttribute('aria-busy', 'true');
     $('#erro-simulacao').hidden = true;
     try {
-      await aplicarPerfilExemplo();
       const resultado = await api(`/oportunidades/${encodeURIComponent(edital.id)}/simulacoes`, { method: 'POST' });
       location.assign(urlResultado(resultado));
     } catch (erro) { mostrarErro($('#erro-simulacao'), erro); }
@@ -580,19 +518,6 @@ function conectarSimulacao(botao) {
   });
 }
 
-function avaliarElegibilidade(editalObj, perfilAluno) {
-  // Regra binária: considera somente requisitos obrigatórios; não usa proporção de atendimento.
-  const itens = editalObj.requisitos.filter(c => c.obrigatorio).map(criterio => {
-    const valor = obterValorPerfil(perfilAluno, criterio, editalObj);
-    return { criterio, valor, estado: avaliarPrevia(criterio, valor) };
-  });
-  const atendidos = itens.filter(i => i.estado === 'atendido');
-  const naoAtendidos = itens.filter(i => i.estado === 'não atendido');
-  const pendentes = itens.filter(i => i.estado === 'ausente');
-  const situacao = pendentes.length ? 'incompleta' : naoAtendidos.length ? 'nao_elegivel' : 'elegivel';
-  return { situacao, atendidos, naoAtendidos, pendentes };
-}
-
 function criarElemento(tag, classe, texto) {
   const el = document.createElement(tag);
   if (classe) el.className = classe;
@@ -601,6 +526,13 @@ function criarElemento(tag, classe, texto) {
 }
 
 function renderCriteriosAdicionaisInfo(config) {
+  if (!config) {
+    const adicionais = edital.requisitos.filter(c => !c.obrigatorio);
+    $('#badge-formula-edital').textContent = adicionais.length ? 'Fórmula: Média aritmética ponderada' : 'Fórmula: não aplicável';
+    $('#sem-adicionais').hidden = adicionais.length > 0;
+    $('#requisitos-adicionais').replaceChildren(...adicionais.map(c => cartaoCriterio(c)));
+    return;
+  }
   const formula = FORMULAS[config.formula];
   $('#badge-formula-edital').textContent = config.criterios.length ? `Fórmula: ${formula.nome}` : 'Fórmula: não aplicável';
   $('#sem-adicionais').hidden = config.criterios.length > 0;
@@ -637,8 +569,8 @@ function renderResultadoElegibilidade(resultado) {
   $('#titulo-resultado-elegibilidade').textContent = textos.titulo;
   $('#texto-resultado-elegibilidade').textContent = textos.texto;
   const motivos = [
-    ...resultado.naoAtendidos.map(i => `⛔ Não atendido: ${i.criterio.rotulo} (exigido: ${textoCriterio(i.criterio, i.criterio.esperado)}; seu perfil: ${textoCriterio(i.criterio, i.valor)}).`),
-    ...resultado.pendentes.map(i => `⚠️ Pendente: ${i.criterio.rotulo}. Informe este dado ou documento no perfil.`),
+    ...resultado.nao_atendidos.map(i => `⛔ Não atendido: ${i.rotulo} (exigido: ${textoCriterio(i, i.esperado)}; seu perfil: ${textoCriterio(i, i.valor)}).`),
+    ...resultado.ausentes.map(i => `⚠️ Pendente: ${i.rotulo}. Informe este dado ou documento no perfil.`),
     ...(resultado.situacao === 'elegivel' ? [`✓ ${resultado.atendidos.length} de ${resultado.atendidos.length} requisitos obrigatórios atendidos.`] : []),
   ];
   $('#lista-motivos-elegibilidade').replaceChildren(...motivos.map(m => criarElemento('li', '', m)));
@@ -649,95 +581,40 @@ function renderResultadoElegibilidade(resultado) {
     ? 'A candidatura não depende da simulação, e nenhuma pontuação mínima de compatibilidade é exigida.'
     : 'Ações indisponíveis até que todos os requisitos obrigatórios sejam atendidos.';
   $('#aviso-candidatura').hidden = true;
-  if (!elegivel) $('#secao-compatibilidade').hidden = true;
   $('#bloco-resultado-elegibilidade').hidden = false;
-}
-
-function renderSimulacaoCompatibilidade(config, perfilAluno, editalObj) {
-  const secao = $('#secao-compatibilidade');
-  const formula = FORMULAS[config.formula];
-  const conceitos = MODO_USA_PERFIL_EXEMPLO ? CONCEITOS_EXEMPLO : {};
-  const avaliados = avaliarCriteriosAdicionais(config, perfilAluno, editalObj, conceitos);
-  const itens = avaliados.flatMap(a => a.dimensoes);
-  const consolidado = consolidar(config.formula, itens);
-
-  const cabecalho = criarElemento('div', 'flex flex-col gap-1');
-  const titulo = criarElemento('div', 'flex items-center gap-2 flex-wrap');
-  titulo.append(criarElemento('span', 'radar-badge radar-badge-adicional font-bold', 'Etapa 2 · Opcional'),
-    criarElemento('h2', 'text-headline-sm font-bold text-on-surface', 'Simulação de compatibilidade'));
-  cabecalho.append(titulo, criarElemento('p', 'text-body-md text-on-surface-variant',
-    'Considera apenas os critérios adicionais. Os requisitos obrigatórios não entram no cálculo.'));
-
-  const resumo = criarElemento('div', 'rounded-2xl bg-surface-container-lowest border border-surface-container-high/60 p-space-lg flex flex-col sm:flex-row gap-space-lg items-start sm:items-center');
-  const medidor = criarElemento('div', 'radar-medidor bg-primary/10 border-primary/30 shrink-0');
-  medidor.append(criarElemento('strong', 'text-primary font-black ' + (consolidado.valor === null ? 'text-[22px]' : 'text-[36px]'),
-    consolidado.valor === null ? 'Não aplicável' : `${consolidado.valor}%`),
-    criarElemento('span', 'text-on-surface-variant text-[11px] font-bold uppercase tracking-wider', 'Compatibilidade'));
-  const explicacao = criarElemento('div', 'flex flex-col gap-1');
-  explicacao.append(criarElemento('span', 'radar-badge radar-badge-info self-start', `Fórmula: ${formula.nome}`));
-  if (consolidado.valor === null) {
-    explicacao.append(criarElemento('p', 'text-body-md text-on-surface', 'Este edital não possui critérios adicionais para calcular o percentual de compatibilidade.'));
-  } else {
-    explicacao.append(criarElemento('p', 'text-body-sm text-on-surface-variant', formula.descricao),
-      criarElemento('p', 'text-body-md font-semibold text-on-surface', `Cálculo: ${consolidado.calculo} = ${consolidado.valor}%`));
-  }
-  explicacao.append(criarElemento('p', 'text-body-sm text-on-surface-variant',
-    'O índice é informativo: mostra a correspondência do seu perfil com os critérios valorizados e não indica o resultado do processo seletivo.'));
-  resumo.append(medidor, explicacao);
-
-  const grade = criarElemento('div', 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-space-md');
-  for (const { criterio, dimensoes } of avaliados) {
-    const card = criarElemento('div', 'radar-card-criterio');
-    card.append(criarElemento('h3', 'text-title-md font-bold text-on-surface', criterio.rotulo));
-    for (const dim of dimensoes) {
-      const bloco = criarElemento('div', 'mt-3');
-      const linha = criarElemento('div', 'flex justify-between items-center gap-2 text-body-sm font-semibold');
-      linha.append(criarElemento('span', '', dim.rotulo), criarElemento('span', 'font-bold text-primary', `${dim.pontuacao}%`));
-      const barra = criarElemento('div', 'radar-barra-progresso');
-      const valor = criarElemento('div', 'radar-barra-valor');
-      valor.style.width = `${dim.pontuacao}%`;
-      valor.dataset.pontuacao = String(dim.pontuacao);
-      barra.append(valor);
-      bloco.append(linha, barra);
-      if (formula.usaPesos) bloco.append(criarElemento('span', 'radar-badge radar-badge-info', `Peso ${dim.peso}`));
-      bloco.append(criarElemento('p', 'text-[12px] text-on-surface-variant italic mt-1', dim.explicacao));
-      card.append(bloco);
-    }
-    grade.append(card);
-  }
-  secao.replaceChildren(cabecalho, resumo, ...(avaliados.length ? [grade] : []));
-  secao.hidden = false;
-  secao.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 async function iniciarDetalhes() {
   if (!params.get('edital')) throw new Error('Escolha uma oportunidade no catálogo.');
   edital = await api(`/oportunidades/${encodeURIComponent(params.get('edital'))}`);
   atualizarSlots($('main'), valoresEdital(edital));
-
-  try { await aplicarPerfilExemplo(); } catch { }
-  let perfilAluno = null;
-  try { perfilAluno = await api('/perfil'); } catch { }
-  if (MODO_USA_PERFIL_EXEMPLO) {
-    const aviso = document.createElement('p');
-    aviso.className = 'radar-aviso radar-aviso-alerta';
-    aviso.textContent = 'Modo perfil de exemplo ativo: os dados do seu perfil e os conceitos das disciplinas são fictícios (MODO_USA_PERFIL_EXEMPLO em config.js).';
-    $('#erro-simulacao').before(aviso);
-  }
-
   const obrigatorios = edital.requisitos.filter(c => c.obrigatorio);
-  const config = configuracaoDoEdital(edital.id);
-  const renderObrigatorios = perfilComparado => $('#requisitos-obrigatorios')
-    .replaceChildren(...obrigatorios.map(c => cartaoDetalhesCriterio(c, perfilComparado, edital)));
-  renderObrigatorios(null);
-  renderCriteriosAdicionaisInfo(config);
+  const renderObrigatorios = (criterios = obrigatorios, avaliado = false) => $('#requisitos-obrigatorios')
+    .replaceChildren(...criterios.map(c => cartaoDetalhesCriterio(c, avaliado)));
+  renderObrigatorios();
+  renderCriteriosAdicionaisInfo(edital.compatibilidade);
 
-  $('#btn-verificar-elegibilidade').addEventListener('click', () => {
-    renderObrigatorios(perfilAluno);
-    renderResultadoElegibilidade(avaliarElegibilidade(edital, perfilAluno));
-    $('#bloco-resultado-elegibilidade').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const verificar = $('#btn-verificar-elegibilidade');
+  verificar.addEventListener('click', async () => {
+    if (verificar.disabled) return;
+    verificar.disabled = true;
+    verificar.setAttribute('aria-busy', 'true');
+    $('#erro-simulacao').hidden = true;
+    $('#bloco-resultado-elegibilidade').hidden = true;
+    $('#btn-candidatar').disabled = true;
+    $('#btn-simular-compatibilidade').disabled = true;
+    try {
+      const resultado = await api(`/oportunidades/${encodeURIComponent(edital.id)}/elegibilidade`);
+      renderObrigatorios(resultado.criterios, true);
+      renderResultadoElegibilidade(resultado);
+      $('#bloco-resultado-elegibilidade').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (erro) { mostrarErro($('#erro-simulacao'), erro); }
+    finally {
+      verificar.disabled = false;
+      verificar.removeAttribute('aria-busy');
+    }
   });
-  $('#btn-simular-compatibilidade').addEventListener('click', () => renderSimulacaoCompatibilidade(config, perfilAluno, edital));
+  conectarSimulacao($('#btn-simular-compatibilidade'));
   $('#btn-candidatar').addEventListener('click', () => {
     const aviso = $('#aviso-candidatura');
     aviso.textContent = `Candidatura para ${edital.universidade} iniciada. Neste protótipo o envio não é executado.`;
@@ -803,7 +680,7 @@ async function iniciarResultado() {
     if (formulaExplicacao) formulaExplicacao.hidden = true;
     if (msgNaoAplicavel) msgNaoAplicavel.hidden = false;
   } else {
-    if (badgeFormula) badgeFormula.textContent = 'Fórmula: Média Ponderada';
+    if (badgeFormula) badgeFormula.textContent = `Fórmula: ${FORMULAS[avaliacao.formula].nome}`;
     if (msgNaoAplicavel) msgNaoAplicavel.hidden = true;
     if (formulaExplicacao) formulaExplicacao.hidden = false;
 
@@ -815,7 +692,9 @@ async function iniciarResultado() {
     } else {
       elementoIndice.textContent = avaliacao.indice === null ? '—' : `${avaliacao.indice}%`;
       if (formulaExplicacao) {
-        formulaExplicacao.textContent = `Calculada pela média ponderada dos critérios adicionais pontuados (${avaliacao.pontos_obtidos} de ${avaliacao.peso_total} pontos possíveis).`;
+        formulaExplicacao.textContent = avaliacao.calculo
+          ? `${FORMULAS[avaliacao.formula].descricao} Cálculo: ${avaliacao.calculo} = ${avaliacao.indice}%.`
+          : `Resultado preservado da simulação original (${avaliacao.pontos_obtidos} de ${avaliacao.peso_total} pontos).`;
       }
     }
   }
@@ -851,7 +730,7 @@ async function iniciarResultado() {
 
     const detalhe = document.createElement('p');
     detalhe.className = 'text-[12px] opacity-90';
-    detalhe.innerHTML = `<strong>Exigido:</strong> ${textoCriterio(criterio, criterio.esperado)} · <strong>Seu perfil:</strong> ${textoCriterio(criterio, criterio.valor)}`;
+    detalhe.textContent = `Exigido: ${textoCriterio(criterio, criterio.esperado)} · Seu perfil: ${textoCriterio(criterio, criterio.valor)}`;
 
     const motivo = document.createElement('p');
     motivo.className = 'text-[11px] font-medium mt-0.5';
@@ -912,7 +791,7 @@ async function iniciarResultado() {
       badgeAdicional.textContent = 'Não impeditivo';
       badges.append(badgeAdicional);
 
-      if (criterio.peso) {
+      if (criterio.peso && FORMULAS[avaliacao.formula].usaPesos) {
         const badgePeso = document.createElement('span');
         badgePeso.className = 'radar-badge radar-badge-info';
         badgePeso.textContent = `Peso: ${criterio.peso}`;
@@ -943,7 +822,7 @@ async function iniciarResultado() {
 
       const linhaDados = document.createElement('p');
       linhaDados.className = 'text-[12px]';
-      linhaDados.innerHTML = `<strong>Condição:</strong> ${textoCriterio(criterio, criterio.esperado)} · <strong>Seu perfil:</strong> ${textoCriterio(criterio, criterio.valor)}`;
+      linhaDados.textContent = `Condição: ${textoCriterio(criterio, criterio.esperado)} · Seu perfil: ${textoCriterio(criterio, criterio.valor)}`;
 
       const justificativa = document.createElement('p');
       justificativa.className = 'text-[11px] text-on-surface-variant italic mt-1';
@@ -1014,6 +893,37 @@ async function iniciarPerfil() {
     texto.disabled = !informado.checked;
     informado.addEventListener('change', () => { texto.disabled = !informado.checked; });
   }
+  const conceitosEditados = new Map(Object.entries(perfil.conceitos ?? {})
+    .map(([nome, conceito]) => [normalizar(nome), conceito]));
+  const entradaDisciplinas = $('#disciplinas-perfil');
+  const disciplinasInformadas = $('#disciplinas-informadas');
+  function atualizarConceitos() {
+    const nomes = disciplinasInformadas.checked
+      ? [...new Set(entradaDisciplinas.value.split('\n').map(n => n.trim()).filter(Boolean))] : [];
+    const vistos = new Set();
+    const campos = nomes.filter(nome => {
+      const chave = normalizar(nome);
+      if (vistos.has(chave)) return false;
+      vistos.add(chave);
+      return true;
+    }).map(nome => {
+      const campo = document.createElement('select');
+      campo.className = 'radar-campo';
+      campo.dataset.disciplinaConceito = nome;
+      campo.append(new Option('Não informado', ''));
+      opcoes(campo, ['A', 'B', 'C', 'D', 'FF']);
+      campo.value = conceitosEditados.get(normalizar(nome)) ?? '';
+      campo.addEventListener('change', () => conceitosEditados.set(normalizar(nome), campo.value));
+      const label = document.createElement('label');
+      label.append(document.createTextNode(nome), campo);
+      return label;
+    });
+    $('#conceitos-perfil').replaceChildren(...campos);
+    $('#sem-disciplinas-conceitos').hidden = campos.length > 0;
+  }
+  entradaDisciplinas.addEventListener('input', atualizarConceitos);
+  disciplinasInformadas.addEventListener('change', atualizarConceitos);
+  atualizarConceitos();
   const botao = $('#form-perfil button[type="submit"]');
   botao.textContent = simularAoSalvar ? 'Salvar perfil e simular novamente' : 'Salvar perfil';
   let salvando = false;
@@ -1041,7 +951,9 @@ async function iniciarPerfil() {
       creditos_concluidos: contagem ? lerNumero('#creditos-concluidos') : null,
       creditos_totais: contagem ? lerNumero('#creditos-totais') : null,
       idiomas: Object.fromEntries($$('[data-idioma]').filter(e => e.value).map(e => [e.dataset.idioma, e.value])),
-      experiencias: lista('experiencias'), disciplinas: lista('disciplinas'), documentos,
+      experiencias: lista('experiencias'), disciplinas: lista('disciplinas'),
+      conceitos: Object.fromEntries($$('[data-disciplina-conceito]').filter(c => c.value)
+        .map(c => [c.dataset.disciplinaConceito, c.value])), documentos,
     };
     salvando = true;
     botao.disabled = true;

@@ -29,16 +29,22 @@ Abra pelo servidor HTTP: abrir os HTML diretamente pela pasta pode bloquear mód
 
 ## Testar o fluxo pela interface
 
-1. Crie uma conta e entre. O catálogo e as opções de filtros vêm da API.
-2. Combine país **Itália**, idioma **Inglês**, nível **Graduação** e duração de **6 a 6 meses**: o catálogo inicial retorna Milão. Remova os filtros para ver os demais editais.
-3. Abra Milão e clique em **Simular Minha Compatibilidade**. Uma conta nova possui perfil incompleto; o resultado mostra os requisitos ausentes.
-4. Em **Completar perfil**, informe nível **Graduação**, I3 **8,4**, créditos **58%**, Inglês **B2** e referência do histórico escolar, por exemplo `historico-escolar.pdf`. Marque que informou experiências e disciplinas e deixe ambas vazias para declarar nenhuma.
-5. Clique em **Salvar perfil e simular novamente**: o resultado esperado é elegível/compatível, com índice **80%**. A referência documental é texto; não há upload de arquivo.
-6. Em **Simulações**, abra os dois resultados salvos. O primeiro continua incompleto; o segundo preserva os dados usados para calcular os 80%. Recarregar um resultado apenas o consulta, sem criar nova simulação.
-7. Teste I3 **6,5** e simule de novo: o requisito mínimo não é atendido. Apague a referência do histórico e simule: o resultado fica incompleto.
-8. Use **Sair** e entre novamente: perfil e resultados continuam no banco, vinculados à sua conta.
+1. Crie uma conta e entre. O perfil é individual e fica salvo no banco; não há preenchimento automático ao abrir um edital.
+2. Combine país **Itália**, idioma **Inglês**, nível **Graduação** e duração de **6 a 6 meses**: o catálogo inicial retorna Milão.
+3. Abra Milão e clique em **Verificar minha elegibilidade**. Uma conta nova apresenta informações pendentes, sem criar uma simulação no histórico.
+4. Em **Perfil**, informe nível **Graduação**, I3 **8,6**, créditos **60%**, Inglês **B2** e referência do histórico escolar, por exemplo `historico-escolar.pdf`.
+5. Marque as experiências como informadas e inclua **Engenharia e Tecnologia**. Marque as disciplinas como informadas, adicione **Aprendizado de Máquina** e selecione o conceito **B** no campo correspondente. Salve o perfil.
+6. Volte a Milão e verifique a elegibilidade novamente. Os requisitos atendidos liberam **Candidatar-se** e **Simular compatibilidade**; a candidatura não exige pontuação mínima nem executar a simulação.
+7. Clique em **Simular compatibilidade**. O resultado é calculado pela API, salvo no histórico e aberto na tela de resultado. Para os dados acima, o índice de Milão é **97%**: `(100×3 + 100×2 + 80×1) ÷ 6`, arredondado.
+8. Troque o conceito por **D** e simule novamente: o índice passa a **83%**, mantendo a elegibilidade e preservando os **97%** da primeira simulação.
+9. Troque I3 por **6,5** para demonstrar um requisito não atendido. Remova a referência do histórico para demonstrar avaliação incompleta. Em ambos os casos, a verificação bloqueia as ações na tela de detalhes.
+10. Use **Sair** e entre novamente: perfil, conceitos e resultados continuam vinculados à conta.
 
-Os cards convidam a simular, sem calcular percentuais no navegador nem criar simulações automaticamente. Filtros são enviados ao servidor; o catálogo possui paginação. Editais iniciais são fictícios, com prazo definido na primeira inserção. O índice mede aderência aos critérios, não probabilidade de aprovação; a candidatura não é executada por este projeto.
+Para preparar uma conta de apresentação, cadastre uma conta comum e salve esses dados uma vez. O perfil completo sugerido está em [backend/examples/perfil.json](backend/examples/perfil.json), que também pode ser enviado pelo `PUT /api/perfil` na documentação da API. A aplicação não cria usuários nem define senhas automaticamente.
+
+Os conceitos são declarados pelo aluno: **A = 100%, B = 80%, C = 60%, D/FF = 0%**. Sem conceito, o desempenho recebe 0%; a disciplina cursada ainda pontua na dimensão de experiência. Os critérios e a fórmula de cada edital vêm da API e ficam preservados no resultado. Milão usa média ponderada, Estocolmo geométrica e Salamanca simples. Paris não possui critérios adicionais e apresenta índice **não aplicável**.
+
+Os critérios obrigatórios determinam apenas a elegibilidade. O índice considera os adicionais e mede aderência, sem estimar probabilidade de aprovação. A referência documental é texto, sem envio de arquivo, e o projeto não executa candidaturas. Os editais iniciais são fictícios, com prazo definido na primeira inserção.
 
 ## Configuração da conexão
 
@@ -87,7 +93,7 @@ RADAR_CORS_ORIGINS=http://127.0.0.1:8002 python -m uvicorn app.main:app --host 1
 node frontend/servir.mjs 8002
 ```
 
-O token de autenticação fica em `sessionStorage`, limitado à sessão da aba. Senhas não são armazenadas pela interface. A sessão da API dura oito horas; uma resposta 401 solicita login novamente. Dados do perfil e resultados ficam no SQLite, não no armazenamento local do navegador. O antigo perfil de demonstração não é importado automaticamente.
+O token de autenticação fica em `sessionStorage`, limitado à sessão da aba. Senhas não são armazenadas pela interface. A sessão da API dura oito horas; uma resposta 401 solicita login novamente. Dados do perfil e resultados ficam no SQLite, não no armazenamento local do navegador. Abrir detalhes e simular não altera o perfil da conta.
 
 ## Verificação automatizada
 
@@ -102,6 +108,6 @@ python -m unittest discover -s tests -v
 
 Os testes JavaScript verificam autenticação, requisições, falhas de conexão e redirecionamentos. Há também um teste que conecta o cliente JavaScript à API real por transporte em memória, com banco temporário, sem alterar seus dados. Ele usa `backend/.venv/bin/python` por padrão (ou `RADAR_TEST_PYTHON`) e é ignorado se as dependências Python não estiverem disponíveis. Os testes Python verificam regras, persistência, endpoints e CORS.
 
-Na validação desta integração passaram **13 testes do cliente JavaScript, 1 teste JavaScript/API real e 65 testes Python**, sem testes ignorados. O ambiente bloqueou portas locais, portanto a validação visual no navegador deve seguir o roteiro acima.
+Os testes de PostgreSQL exigem um banco exclusivo em `RADAR_TEST_POSTGRES_URL`; sem essa variável, são ignorados. Para conferir as telas, siga o roteiro de demonstração acima.
 
 O relato do SDD das duas funcionalidades está em [backend/SDD.txt](backend/SDD.txt).

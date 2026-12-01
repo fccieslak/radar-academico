@@ -18,7 +18,7 @@ from .database import Database
 from .postgres import PostgresDatabase
 from .errors import ApplicationError
 from .schemas import (Catalog, Credentials, FilterOptions, Filters, Opportunity, Pagination,
-                      Profile, ProfileResponse, Registration, Simulation, SimulationHistory, Token, User)
+                      Profile, ProfileResponse, Registration, Simulation, SimulationHistory, Token, User, Eligibility)
 from .seed import seed_catalog
 from .services import AuthService, RadarService
 
@@ -139,6 +139,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                       response_model=Simulation, tags=["UC01 — Simulador"])
     def simulate(identifier: str, user: CurrentUser):
         return radar.simulate(user["id"], identifier)
+
+    @application.get("/api/oportunidades/{identifier}/elegibilidade", response_model=Eligibility,
+                     tags=["UC01 — Simulador"])
+    def eligibility(identifier: str, user: CurrentUser):
+        return radar.eligibility(user["id"], identifier)
 
     @application.get("/api/simulacoes", response_model=SimulationHistory, tags=["UC01 — Simulador"])
     def history(pagination: Annotated[Pagination, Query()], user: CurrentUser):

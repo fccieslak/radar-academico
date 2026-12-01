@@ -3,12 +3,30 @@
   "curso": "Engenharia de Software",
   "area": "Engenharia e Tecnologia",
   "nivel": "graduação",
-  "i3": 8.4,
-  "creditos": 58,
+  "i3": 8.6,
+  "creditos": 60,
   "creditos_concluidos": null,
   "creditos_totais": null,
-  "idiomas": {"Inglês": "B2", "Espanhol": "B1", "Português": "C2"},
-  "experiencias": [],
-  "disciplinas": [],
-  "documentos": {"historico_escolar": "historico-escolar-exemplo.pdf"}
+  "idiomas": {
+    "Inglês": "B2",
+    "Espanhol": "B1",
+    "Francês": "B2",
+    "Português": "C2"
+  },
+  "experiencias": [
+    "Engenharia e Tecnologia"
+  ],
+  "disciplinas": [
+    "Aprendizado de Máquina",
+    "Energias Renováveis",
+    "Finanças Corporativas"
+  ],
+  "documentos": {
+    "historico_escolar": "historico-escolar-exemplo.pdf"
+  },
+  "conceitos": {
+    "Aprendizado de Máquina": "B",
+    "Energias Renováveis": "C",
+    "Finanças Corporativas": "D"
+  }
 }

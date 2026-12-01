@@ -19,33 +19,29 @@
         "campo": "nivel",
         "rotulo": "Nível acadêmico",
         "esperado": "graduação",
-        "obrigatorio": true
+        "obrigatorio": true,
+        "peso": 0
       },
       {
         "campo": "i3",
         "rotulo": "I3 mínimo",
         "esperado": 7,
-        "obrigatorio": true
+        "obrigatorio": true,
+        "peso": 0
       },
       {
         "campo": "creditos",
         "rotulo": "Créditos integralizados",
         "esperado": 40,
-        "obrigatorio": true
+        "obrigatorio": true,
+        "peso": 0
       },
       {
         "campo": "idioma",
         "rotulo": "Proficiência em Inglês",
         "esperado": "B2",
         "obrigatorio": true,
-        "peso": 80
-      },
-      {
-        "campo": "experiencia",
-        "rotulo": "Experiência na área do edital",
-        "esperado": "Sim",
-        "peso": 20,
-        "obrigatorio": false
+        "peso": 0
       },
       {
         "campo": "documento",
@@ -55,7 +51,24 @@
         "obrigatorio": true,
         "peso": 0
       }
-    ]
+    ],
+    "compatibilidade": {
+      "formula": "ponderada",
+      "criterios": [
+        {
+          "tipo": "area",
+          "rotulo": "Experiência na área do edital",
+          "peso": 3
+        },
+        {
+          "tipo": "disciplina",
+          "rotulo": "Aprendizado de Máquina",
+          "disciplina": "Aprendizado de Máquina",
+          "pesoExperiencia": 2,
+          "pesoDesempenho": 1
+        }
+      ]
+    }
   },
   {
     "id": "munique",
@@ -77,33 +90,29 @@
         "campo": "nivel",
         "rotulo": "Nível acadêmico",
         "esperado": "pós-graduação",
-        "obrigatorio": true
+        "obrigatorio": true,
+        "peso": 0
       },
       {
         "campo": "i3",
         "rotulo": "I3 mínimo",
         "esperado": 8,
-        "obrigatorio": true
+        "obrigatorio": true,
+        "peso": 0
       },
       {
         "campo": "creditos",
         "rotulo": "Créditos integralizados",
         "esperado": 50,
-        "obrigatorio": true
+        "obrigatorio": true,
+        "peso": 0
       },
       {
         "campo": "idioma",
         "rotulo": "Proficiência em Inglês",
         "esperado": "C1",
         "obrigatorio": true,
-        "peso": 80
-      },
-      {
-        "campo": "experiencia",
-        "rotulo": "Experiência na área do edital",
-        "esperado": "Sim",
-        "peso": 20,
-        "obrigatorio": false
+        "peso": 0
       },
       {
         "campo": "documento",
@@ -113,7 +122,16 @@
         "obrigatorio": true,
         "peso": 0
       }
-    ]
+    ],
+    "compatibilidade": {
+      "formula": "aritmetica",
+      "criterios": [
+        {
+          "tipo": "area",
+          "rotulo": "Experiência na área do edital"
+        }
+      ]
+    }
   },
   {
     "id": "salamanca",
@@ -135,33 +153,29 @@
         "campo": "nivel",
         "rotulo": "Nível acadêmico",
         "esperado": "graduação",
-        "obrigatorio": true
+        "obrigatorio": true,
+        "peso": 0
       },
       {
         "campo": "i3",
         "rotulo": "I3 mínimo",
         "esperado": 7,
-        "obrigatorio": true
+        "obrigatorio": true,
+        "peso": 0
       },
       {
         "campo": "creditos",
         "rotulo": "Créditos integralizados",
         "esperado": 40,
-        "obrigatorio": true
+        "obrigatorio": true,
+        "peso": 0
       },
       {
         "campo": "idioma",
         "rotulo": "Proficiência em Espanhol",
         "esperado": "B1",
         "obrigatorio": true,
-        "peso": 80
-      },
-      {
-        "campo": "experiencia",
-        "rotulo": "Experiência na área do edital",
-        "esperado": "Sim",
-        "peso": 20,
-        "obrigatorio": false
+        "peso": 0
       },
       {
         "campo": "documento",
@@ -171,7 +185,23 @@
         "obrigatorio": true,
         "peso": 0
       }
-    ]
+    ],
+    "compatibilidade": {
+      "formula": "aritmetica",
+      "criterios": [
+        {
+          "tipo": "area",
+          "rotulo": "Experiência na área do edital"
+        },
+        {
+          "tipo": "disciplina",
+          "rotulo": "Finanças Corporativas",
+          "disciplina": "Finanças Corporativas",
+          "pesoExperiencia": 1,
+          "pesoDesempenho": 1
+        }
+      ]
+    }
   },
   {
     "id": "paris",
@@ -193,33 +223,29 @@
         "campo": "nivel",
         "rotulo": "Nível acadêmico",
         "esperado": "graduação",
-        "obrigatorio": true
+        "obrigatorio": true,
+        "peso": 0
       },
       {
         "campo": "i3",
         "rotulo": "I3 mínimo",
         "esperado": 7.5,
-        "obrigatorio": true
+        "obrigatorio": true,
+        "peso": 0
       },
       {
         "campo": "creditos",
         "rotulo": "Créditos integralizados",
         "esperado": 40,
-        "obrigatorio": true
+        "obrigatorio": true,
+        "peso": 0
       },
       {
         "campo": "idioma",
         "rotulo": "Proficiência em Francês",
         "esperado": "B2",
         "obrigatorio": true,
-        "peso": 80
-      },
-      {
-        "campo": "experiencia",
-        "rotulo": "Experiência na área do edital",
-        "esperado": "Sim",
-        "peso": 20,
-        "obrigatorio": false
+        "peso": 0
       },
       {
         "campo": "documento",
@@ -229,7 +255,11 @@
         "obrigatorio": true,
         "peso": 0
       }
-    ]
+    ],
+    "compatibilidade": {
+      "formula": "aritmetica",
+      "criterios": []
+    }
   },
   {
     "id": "estocolmo",
@@ -251,33 +281,29 @@
         "campo": "nivel",
         "rotulo": "Nível acadêmico",
         "esperado": "graduação",
-        "obrigatorio": true
+        "obrigatorio": true,
+        "peso": 0
       },
       {
         "campo": "i3",
         "rotulo": "I3 mínimo",
         "esperado": 8.5,
-        "obrigatorio": true
+        "obrigatorio": true,
+        "peso": 0
       },
       {
         "campo": "creditos",
         "rotulo": "Créditos integralizados",
         "esperado": 50,
-        "obrigatorio": true
+        "obrigatorio": true,
+        "peso": 0
       },
       {
         "campo": "idioma",
         "rotulo": "Proficiência em Inglês",
         "esperado": "B2",
         "obrigatorio": true,
-        "peso": 80
-      },
-      {
-        "campo": "experiencia",
-        "rotulo": "Experiência na área do edital",
-        "esperado": "Sim",
-        "peso": 20,
-        "obrigatorio": false
+        "peso": 0
       },
       {
         "campo": "documento",
@@ -287,7 +313,23 @@
         "obrigatorio": true,
         "peso": 0
       }
-    ]
+    ],
+    "compatibilidade": {
+      "formula": "geometrica",
+      "criterios": [
+        {
+          "tipo": "area",
+          "rotulo": "Experiência na área do edital"
+        },
+        {
+          "tipo": "disciplina",
+          "rotulo": "Energias Renováveis",
+          "disciplina": "Energias Renováveis",
+          "pesoExperiencia": 1,
+          "pesoDesempenho": 1
+        }
+      ]
+    }
   },
   {
     "id": "coimbra",
@@ -309,33 +351,29 @@
         "campo": "nivel",
         "rotulo": "Nível acadêmico",
         "esperado": "pós-graduação",
-        "obrigatorio": true
+        "obrigatorio": true,
+        "peso": 0
       },
       {
         "campo": "i3",
         "rotulo": "I3 mínimo",
         "esperado": 7,
-        "obrigatorio": true
+        "obrigatorio": true,
+        "peso": 0
       },
       {
         "campo": "creditos",
         "rotulo": "Créditos integralizados",
         "esperado": 40,
-        "obrigatorio": true
+        "obrigatorio": true,
+        "peso": 0
       },
       {
         "campo": "idioma",
         "rotulo": "Proficiência em Português",
         "esperado": "B2",
         "obrigatorio": true,
-        "peso": 80
-      },
-      {
-        "campo": "experiencia",
-        "rotulo": "Experiência na área do edital",
-        "esperado": "Sim",
-        "peso": 20,
-        "obrigatorio": false
+        "peso": 0
       },
       {
         "campo": "documento",
@@ -345,7 +383,16 @@
         "obrigatorio": true,
         "peso": 0
       }
-    ]
+    ],
+    "compatibilidade": {
+      "formula": "aritmetica",
+      "criterios": [
+        {
+          "tipo": "area",
+          "rotulo": "Experiência na área do edital"
+        }
+      ]
+    }
   },
   {
     "id": "demo-compatibilidade",
@@ -367,8 +414,33 @@
         "campo": "nivel",
         "rotulo": "Nível acadêmico (graduação)",
         "esperado": "graduação",
-        "obrigatorio": true
+        "obrigatorio": true,
+        "peso": 0
       }
-    ]
+    ],
+    "compatibilidade": {
+      "formula": "ponderada",
+      "criterios": [
+        {
+          "tipo": "area",
+          "rotulo": "Experiência na área do edital",
+          "peso": 3
+        },
+        {
+          "tipo": "disciplina",
+          "rotulo": "Aprendizado de Máquina",
+          "disciplina": "Aprendizado de Máquina",
+          "pesoExperiencia": 2,
+          "pesoDesempenho": 1
+        },
+        {
+          "tipo": "disciplina",
+          "rotulo": "Finanças Corporativas",
+          "disciplina": "Finanças Corporativas",
+          "pesoExperiencia": 1,
+          "pesoDesempenho": 1
+        }
+      ]
+    }
   }
 ]

@@ -117,7 +117,7 @@ class ApiTests(unittest.TestCase):
         second = self.post("/api/oportunidades/milano/simulacoes")
         self.assertEqual(second.status_code, 201, second.text)
         self.assertLess(perf_counter() - start, 3)
-        self.assertEqual(second.json()["indice"], 80)
+        self.assertEqual(second.json()["indice"], 0)
         self.assertTrue(second.json()["candidatura_habilitada"])
         self.assertEqual(self.get(f"/api/simulacoes/{first.json()['id']}").json(), first.json())
         self.assertEqual(self.get("/api/simulacoes").json()["total"], 2)
@@ -128,6 +128,45 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 201, response.text)
         self.assertEqual(response.json()["situacao"], "incompativel")
         self.assertFalse(response.json()["candidatura_habilitada"])
+
+    def test_eligibility_reads_saved_profile_without_changing_it_or_creating_history(self):
+        path = "/api/oportunidades/milano/elegibilidade"
+        self.assertEqual(self.client.get(path).status_code, 401)
+        self.assertEqual(self.get(path).json()["situacao"], "incompleta")
+        profile = complete_profile(nome="Meu perfil", disciplinas=["Aprendizado de Máquina"],
+                                   conceitos={"Aprendizado de Máquina": "B"})
+        self.client.put("/api/perfil", headers=self.headers, json=profile)
+        before = self.get("/api/perfil").json()
+        self.assertEqual(self.get("/api/oportunidades/milano").status_code, 200)
+        eligibility = self.get(path)
+        self.assertEqual(eligibility.status_code, 200, eligibility.text)
+        self.assertEqual(eligibility.json()["situacao"], "elegivel")
+        self.assertEqual(self.get("/api/perfil").json(), before)
+        self.assertEqual(self.get("/api/simulacoes").json()["total"], 0)
+        self.client.put("/api/perfil", headers=self.headers, json={**profile, "i3": 6.5})
+        self.assertEqual(self.get(path).json()["situacao"], "nao_elegivel")
+        self.assertEqual(self.get("/api/oportunidades/inexistente/elegibilidade").status_code, 404)
+
+    def test_real_grades_persist_and_saved_result_survives_profile_changes_and_login(self):
+        profile = complete_profile(experiencias=["Engenharia e Tecnologia"],
+                                   disciplinas=["Aprendizado de Máquina"],
+                                   conceitos={"Aprendizado de Máquina": "B"})
+        response = self.client.put("/api/perfil", headers=self.headers, json=profile)
+        self.assertEqual(response.status_code, 200, response.text)
+        saved = self.post("/api/oportunidades/milano/simulacoes").json()
+        self.assertEqual(saved["indice"], 97)
+        self.assertEqual(saved["formula"], "ponderada")
+        self.assertEqual(saved["perfil_snapshot"]["conceitos"], profile["conceitos"])
+        self.client.put("/api/perfil", headers=self.headers,
+                        json={**profile, "conceitos": {"Aprendizado de Máquina": "D"}})
+        self.assertEqual(self.post("/api/oportunidades/milano/simulacoes").json()["indice"], 83)
+        self.assertEqual(self.get(f"/api/simulacoes/{saved['id']}").json(), saved)
+        self.assertEqual(self.post("/api/auth/logout").status_code, 204)
+        token = self.client.post("/api/auth/login", json={"email": "aluno@example.com", "senha": "senha-segura"}).json()["access_token"]
+        self.headers = {"Authorization": f"Bearer {token}"}
+        self.assertEqual(self.get("/api/perfil").json()["conceitos"], {"Aprendizado de Máquina": "D"})
+        self.assertEqual(self.get("/api/simulacoes").json()["total"], 2)
+        self.assertEqual(self.get(f"/api/simulacoes/{saved['id']}").json(), saved)
 
     def test_other_user_cannot_read_saved_simulation(self):
         identifier = self.post("/api/oportunidades/milano/simulacoes").json()["id"]

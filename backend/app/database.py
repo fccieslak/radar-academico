@@ -1,4 +1,4 @@
-"""Conexões curtas e transacionais. O schema inicial tem versão 1."""
+"""Conexões curtas e transacionais, com migrações incrementais do schema."""
 
 from contextlib import contextmanager
 from pathlib import Path
@@ -41,7 +41,8 @@ CREATE TABLE IF NOT EXISTS oportunidades (
     vagas INTEGER NOT NULL CHECK(vagas >= 0),
     ativa INTEGER NOT NULL CHECK(ativa IN (0,1)),
     data_limite TEXT NOT NULL,
-    requisitos TEXT NOT NULL CHECK(json_valid(requisitos))
+    requisitos TEXT NOT NULL CHECK(json_valid(requisitos)),
+    compatibilidade TEXT CHECK(compatibilidade IS NULL OR json_valid(compatibilidade))
 );
 CREATE INDEX IF NOT EXISTS idx_oportunidades_ativas
     ON oportunidades(ativa, data_limite);
@@ -79,9 +80,13 @@ class Database:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.connect() as connection:
             version = connection.execute("PRAGMA user_version").fetchone()[0]
-            if version not in (0, 1):
+            if version not in (0, 1, 2):
                 raise RuntimeError(f"Versão SQLite não suportada: {version}")
             connection.execute("PRAGMA journal_mode = WAL")
             connection.executescript(SCHEMA)
-            connection.execute("PRAGMA user_version = 1")
+            columns = {row["name"] for row in connection.execute("PRAGMA table_info(oportunidades)")}
+            if "compatibilidade" not in columns:
+                connection.execute("ALTER TABLE oportunidades ADD COLUMN compatibilidade TEXT "
+                                   "CHECK(compatibilidade IS NULL OR json_valid(compatibilidade))")
+            connection.execute("PRAGMA user_version = 2")
 

@@ -40,12 +40,17 @@ Content-Type: application/json
   "i3": 8.4,
   "creditos": 58,
   "idiomas": {"Inglês": "B2"},
-  "experiencias": [],
-  "disciplinas": [],
+  "experiencias": ["Engenharia e Tecnologia"],
+  "disciplinas": ["Aprendizado de Máquina"],
+  "conceitos": {"Aprendizado de Máquina": "B"},
   "documentos": {"historico_escolar": "historico-escolar-exemplo.pdf"}
 }
 
-### 8. UC01 — compatível, com índice 80 e candidatura habilitada
+### Verificar elegibilidade sem criar simulação
+GET {{base}}/api/oportunidades/milano/elegibilidade
+Authorization: Bearer {{token}}
+
+### 8. UC01 — compatível, com índice 97 e candidatura habilitada
 POST {{base}}/api/oportunidades/milano/simulacoes
 Authorization: Bearer {{token}}
 

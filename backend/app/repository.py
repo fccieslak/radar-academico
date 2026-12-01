@@ -13,6 +13,7 @@ def opportunity_from_row(row) -> dict:
     result = dict(row)
     result["ativa"] = bool(result["ativa"])
     result["requisitos"] = json.loads(result["requisitos"])
+    result["compatibilidade"] = json.loads(result["compatibilidade"]) if result.get("compatibilidade") else None
     return result
 
 
@@ -110,10 +111,10 @@ class Repository:
         columns = ("id", "universidade", "titulo", "cidade", "pais", "area", "meses", "nivel",
                    "idioma", "proficiencia", "bolsa", "beneficio", "vagas", "ativa", "data_limite")
         self.connection.execute(
-            f"INSERT INTO oportunidades({','.join(columns)},requisitos) "
-            f"VALUES({','.join('?' for _ in range(len(columns) + 1))})",
+            f"INSERT INTO oportunidades({','.join(columns)},requisitos,compatibilidade) "
+            f"VALUES({','.join('?' for _ in range(len(columns) + 2))})",
             (*[int(opportunity[c]) if c == "ativa" else opportunity.get(c) for c in columns],
-             dump(opportunity["requisitos"])),
+             dump(opportunity["requisitos"]), dump(opportunity.get("compatibilidade"))),
         )
 
     def save_simulation(self, identifier, user_id, opportunity_id, now, result, profile, opportunity):

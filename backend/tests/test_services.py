@@ -100,7 +100,7 @@ class ServiceTests(unittest.TestCase):
         self.radar.update_profile(self.user_id, complete_profile())
         second = self.radar.simulate(self.user_id, "milano")
         self.assertEqual(second["situacao"], "compativel")
-        self.assertEqual(second["indice"], 80)
+        self.assertEqual(second["indice"], 0)
         self.assertNotEqual(first["id"], second["id"])
         self.assertEqual(self.radar.simulation(self.user_id, first["id"]), first)
         with self.db.connect() as conn:
@@ -130,6 +130,33 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(AuthService(reopened).authenticate(token)["id"], self.user_id)
         self.assertEqual(RadarService(reopened).get_profile(self.user_id)["i3"], 8)
         self.assertEqual(RadarService(reopened).opportunity("milano")["data_limite"], today().isoformat())
+
+    def test_upgrade_from_v1_preserves_data_and_initializes_only_missing_configuration(self):
+        profile = complete_profile(disciplinas=["Aprendizado de Máquina"],
+                                   conceitos={"Aprendizado de Máquina": "B"})
+        self.radar.update_profile(self.user_id, profile)
+        token = self.auth.login(self.user["email"], "senha-segura")["access_token"]
+        saved = self.radar.simulate(self.user_id, "milano")
+        with self.db.connect() as conn:
+            conn.execute("ALTER TABLE oportunidades DROP COLUMN compatibilidade")
+            conn.execute("PRAGMA user_version = 1")
+            conn.execute("UPDATE oportunidades SET titulo = ?, data_limite = ? WHERE id = ?",
+                         ("Título preservado", today().isoformat(), "milano"))
+        self.db.initialize()
+        seed_catalog(self.db)
+        self.assertEqual(self.radar.simulation(self.user_id, saved["id"]), saved)
+        self.assertEqual(self.auth.authenticate(token)["id"], self.user_id)
+        self.assertEqual(self.radar.get_profile(self.user_id)["conceitos"], profile["conceitos"])
+        edital = self.radar.opportunity("milano")
+        self.assertEqual(edital["titulo"], "Título preservado")
+        self.assertEqual(edital["data_limite"], today().isoformat())
+        self.assertEqual(edital["compatibilidade"]["formula"], "ponderada")
+        with self.db.connect() as conn:
+            conn.execute("UPDATE oportunidades SET compatibilidade = ? WHERE id = ?",
+                         ('{"formula":"geometrica","criterios":[]}', "milano"))
+        self.db.initialize()
+        seed_catalog(self.db)
+        self.assertEqual(self.radar.opportunity("milano")["compatibilidade"]["formula"], "geometrica")
 
     def test_missing_inactive_and_expired_opportunities(self):
         self.assert_application_error(404, lambda: self.radar.opportunity("inexistente"))

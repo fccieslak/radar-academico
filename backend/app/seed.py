@@ -5,7 +5,7 @@ import json
 
 from .config import BASE_DIR
 from .domain import today
-from .repository import Repository
+from .repository import Repository, dump
 from .schemas import Opportunity
 
 
@@ -14,7 +14,14 @@ def seed_catalog(database):
     with database.connect() as connection:
         repository = Repository(connection)
         for item in examples:
-            if repository.opportunity(item["id"]) is not None:
+            existing = repository.opportunity(item["id"])
+            if existing is not None:
+                # Completa só a configuração recém-introduzida; preserva prazos,
+                # requisitos, perfis, histórico e configurações já cadastradas.
+                if existing.get("compatibilidade") is None and "compatibilidade" in item:
+                    config = Opportunity.model_validate({**existing, "compatibilidade": item["compatibilidade"]})
+                    connection.execute("UPDATE oportunidades SET compatibilidade = ? WHERE id = ?",
+                                       (dump(config.compatibilidade.model_dump()), item["id"]))
                 continue
             # Prazo relativo somente na primeira inserção; reiniciar não renova editais.
             opportunity = Opportunity.model_validate({

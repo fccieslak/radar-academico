@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from psycopg.errors import UniqueViolation
 
-from .domain import credit_percentage, is_active, simulate
+from .domain import credit_percentage, is_active, simulate, eligibility
 from .errors import ApplicationError
 from .repository import Repository
 from .security import create_token, hash_password, token_digest, verify_password
@@ -31,7 +31,7 @@ class AuthService:
         profile = {"nome": name, "curso": None, "area": None,
                    "nivel": None, "i3": None, "creditos": None,
                    "creditos_concluidos": None, "creditos_totais": None,
-                   "idiomas": {}, "experiencias": None, "disciplinas": None, "documentos": {}}
+                   "idiomas": {}, "experiencias": None, "disciplinas": None, "conceitos": {}, "documentos": {}}
         try:
             with self.database.connect() as connection:
                 Repository(connection).register(user, profile)
@@ -133,6 +133,15 @@ class RadarService:
             repository.save_simulation(identifier, user_id, opportunity_id, utc_now().isoformat(),
                                        result, profile, opportunity)
             return repository.simulation(identifier, user_id)
+
+    def eligibility(self, user_id, opportunity_id):
+        with self.database.connect() as connection:
+            repository = Repository(connection)
+            opportunity = self.require_active(repository.opportunity(opportunity_id))
+            found = repository.profile(user_id)
+            if found is None:
+                raise ApplicationError(404, "perfil_inexistente", "Perfil não encontrado.")
+            return {**eligibility(found["dados"], opportunity), "perfil_snapshot": found["dados"]}
 
     def simulation(self, user_id, identifier):
         with self.database.connect() as connection:

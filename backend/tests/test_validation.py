@@ -91,6 +91,22 @@ class ValidationTests(unittest.TestCase):
         del edital["proficiencia"]
         self.assertIsNone(Opportunity(**edital).proficiencia)
 
+    def test_grades_must_belong_to_completed_subjects(self):
+        Profile(**complete_profile(disciplinas=["Aprendizado de Máquina"],
+                                   conceitos={"aprendizado de maquina": "B"}))
+        for changes in ({"conceitos": {"Matemática": "B"}},
+                        {"disciplinas": ["Matemática"], "conceitos": {"Matemática": "E"}},
+                        {"disciplinas": ["Cálculo"], "conceitos": {"Cálculo": "A", "Calculo": "B"}}):
+            with self.subTest(changes=changes), self.assertRaises(ValidationError):
+                Profile(**complete_profile(**changes))
+
+    def test_compatibility_configuration_is_validated(self):
+        for config in ({"formula": "desconhecida", "criterios": []},
+                       {"formula": "ponderada", "criterios": [{"tipo": "area", "rotulo": "Área", "peso": 0}]},
+                       {"formula": "ponderada", "criterios": [{"tipo": "disciplina", "rotulo": "Curso"}]}):
+            with self.subTest(config=config), self.assertRaises(ValidationError):
+                Opportunity(**{**opportunity(), "compatibilidade": config})
+
 
 if __name__ == "__main__":
     unittest.main()

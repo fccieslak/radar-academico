@@ -11,14 +11,16 @@ class SimulationTests(unittest.TestCase):
 
     def test_all_criteria_met_gives_100(self):
         edital = opportunity()
-        result = simulate(complete_profile(experiencias=[edital["area"]]), edital)
+        result = simulate(complete_profile(experiencias=[edital["area"]],
+                                           disciplinas=["Aprendizado de Máquina"],
+                                           conceitos={"Aprendizado de Máquina": "A"}), edital)
         self.assertEqual(result["situacao"], "compativel")
         self.assertEqual(result["indice"], 100)
         self.assertTrue(result["candidatura_habilitada"])
 
-    def test_optional_experience_missing_does_not_block_80_percent(self):
+    def test_optional_criteria_missing_do_not_block_eligibility(self):
         result = simulate(complete_profile(), opportunity())
-        self.assertEqual(result["indice"], 80)
+        self.assertEqual(result["indice"], 0)
         self.assertEqual(result["situacao"], "compativel")
         self.assertTrue(result["elegivel"])
         criterion = result["nao_atendidos"][0]
@@ -27,7 +29,7 @@ class SimulationTests(unittest.TestCase):
 
     def test_unreported_optional_experience_is_absent_not_failed(self):
         result = simulate(complete_profile(experiencias=None), opportunity())
-        self.assertEqual(result["indice"], 80)
+        self.assertEqual(result["indice"], 0)
         self.assertTrue(result["elegivel"])
         self.assertEqual(result["ausentes"][0]["campo"], "experiencia")
 
@@ -95,13 +97,12 @@ class SimulationTests(unittest.TestCase):
     def test_missing_and_failed_required_criteria_keep_both_reasons(self):
         result = simulate(complete_profile(i3=6.5, idiomas={}), opportunity())
         self.assertEqual(result["situacao"], "incompleta")
-        self.assertEqual(len(result["ausentes"]), 1)
+        self.assertEqual(len([c for c in result["ausentes"] if c["obrigatorio"]]), 1)
         self.assertTrue(any(c["campo"] == "i3" for c in result["nao_atendidos"]))
 
     def test_zero_total_weight_has_no_percentage(self):
         edital = opportunity()
-        for c in edital["requisitos"]:
-            c["peso"] = 0
+        edital["compatibilidade"]["criterios"] = []
         result = simulate(complete_profile(), edital)
         self.assertIsNone(result["indice"])
         self.assertTrue(result["elegivel"])
@@ -109,31 +110,62 @@ class SimulationTests(unittest.TestCase):
 
     def test_weights_are_configured_by_opportunity_and_round_half_up(self):
         edital = opportunity()
-        for c in edital["requisitos"]:
-            if c["campo"] == "idioma":
-                c["peso"] = 5
-            elif c["campo"] == "experiencia":
-                c["peso"] = 3
-        result = simulate(complete_profile(), edital)
+        config = edital["compatibilidade"]["criterios"]
+        config[0]["peso"] = 5
+        config[1]["pesoExperiencia"] = 2
+        config[1]["pesoDesempenho"] = 1
+        result = simulate(complete_profile(experiencias=[edital["area"]]), edital)
         self.assertEqual(result["indice"], 63)  # 62,5 arredonda para cima.
 
     def test_per_criterion_points_and_contribution(self):
-        result = simulate(complete_profile(), opportunity())
+        result = simulate(complete_profile(experiencias=["Engenharia e Tecnologia"],
+                          disciplinas=["Aprendizado de Máquina"],
+                          conceitos={"Aprendizado de Máquina": "B"}), opportunity())
         language = next(c for c in result["criterios"] if c["campo"] == "idioma")
-        self.assertEqual(language["percentual"], 100)
-        self.assertEqual(language["pontos_obtidos"], 80)
-        self.assertEqual(language["contribuicao_percentual"], 80)
-        self.assertEqual(sum(c["contribuicao_percentual"] for c in result["criterios"]), 80)
+        self.assertEqual(language["pontos_obtidos"], 0)
+        self.assertEqual(language["contribuicao_percentual"], 0)
+        grade = next(c for c in result["criterios"] if c["campo"] == "desempenho")
+        self.assertEqual(grade["percentual"], 80)
+        self.assertEqual(grade["pontos_obtidos"], 0.8)
+        self.assertEqual(result["indice"], 97)
 
     def test_discipline_from_structured_history(self):
+        result = simulate(complete_profile(disciplinas=["aprendizado de maquina"]), opportunity())
+        self.assertEqual(result["indice"], 33)
+        self.assertTrue(result["elegivel"])
+
+    def test_arithmetic_and_geometric_formulas_use_saved_grades(self):
+        profile = complete_profile(experiencias=["Engenharia e Tecnologia"],
+                                   disciplinas=["Aprendizado de Máquina"],
+                                   conceitos={"Aprendizado de Máquina": "C"})
         edital = opportunity()
-        edital["requisitos"][-2] = {
-            "campo": "disciplina", "chave": "Aprendizado de Máquina",
-            "rotulo": "Experiência em Aprendizado de Máquina", "esperado": "Sim",
-            "obrigatorio": False, "peso": 20,
-        }
-        result = simulate(complete_profile(disciplinas=["aprendizado de maquina"]), edital)
-        self.assertEqual(result["indice"], 100)
+        for formula, expected in (("aritmetica", 87), ("geometrica", 84), ("ponderada", 93)):
+            with self.subTest(formula=formula):
+                edital["compatibilidade"]["formula"] = formula
+                self.assertEqual(simulate(profile, edital)["indice"], expected)
+        edital["compatibilidade"]["formula"] = "geometrica"
+        profile["conceitos"]["Aprendizado de Máquina"] = "D"
+        self.assertEqual(simulate(profile, edital)["indice"], 0)
+
+    def test_grades_and_subject_names_are_normalized_and_missing_grades_score_zero(self):
+        profile = complete_profile(disciplinas=["aprendizado de maquina"],
+                                   conceitos={"APRENDIZADO DE MAQUINA": "B"})
+        result = simulate(profile, opportunity())
+        self.assertEqual(result["indice"], 47)
+        profile["conceitos"] = {}
+        self.assertEqual(simulate(profile, opportunity())["indice"], 33)
+        profile["disciplinas"] = []
+        self.assertEqual(simulate(profile, opportunity())["indice"], 0)
+
+    def test_legacy_opportunity_uses_only_additional_weights(self):
+        edital = opportunity()
+        edital.pop("compatibilidade")
+        edital["requisitos"][3]["peso"] = 80
+        edital["requisitos"].append({"campo": "experiencia", "rotulo": "Experiência",
+                                    "esperado": "Sim", "obrigatorio": False, "peso": 20})
+        result = simulate(complete_profile(), edital)
+        self.assertEqual(result["indice"], 0)
+        self.assertEqual(result["peso_total"], 20)
 
     def test_language_criterion_can_use_its_own_language(self):
         edital = opportunity()

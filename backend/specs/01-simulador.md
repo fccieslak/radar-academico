@@ -18,9 +18,10 @@ O índice mede aderência às regras cadastradas; não é probabilidade de aprov
 - SIM03 / CA03: informação/documento obrigatório ausente gera `incompleta`,
   índice nulo, candidatura bloqueada e orientação para completar o perfil.
   Ausência de informação é diferente de informação avaliada e insuficiente.
-- SIM04 / CA04: índice = 100 × soma dos pesos atendidos / soma dos pesos.
-  Comparações são binárias; cada critério retorna percentual e contribuição.
-  Pesos zero não pontuam. Sem pesos positivos, índice nulo (sem base pontuável).
+- SIM04 / CA04: índice calculado apenas com critérios adicionais, usando média
+  aritmética simples, ponderada ou geométrica conforme o edital. Experiência vale
+  0/100; desempenho por disciplina usa A=100, B=80, C=60, D/FF=0. Conceito ausente
+  vale 0. Sem adicionais, índice nulo. Na geométrica, qualquer zero resulta em zero.
 - SIM05: com informações suficientes, todos os obrigatórios atendidos geram
   `compativel`; caso contrário, `incompativel`. Se houver simultaneamente
   ausências obrigatórias e reprovações, `incompleta` tem precedência, mantendo
@@ -45,8 +46,9 @@ O índice mede aderência às regras cadastradas; não é probabilidade de aprov
 - D03: persistência de simulações decorre da pós-condição explícita do UC01.
 - D04 (confirmado pelo usuário): cadastro e login fazem parte da entrega.
   Perfil e simulações são privados e vinculados ao usuário autenticado.
-- D05 (confirmado pelo usuário): preservar os pesos dos exemplos do frontend:
-  proficiência 80 e experiência 20; os pesos pertencem ao edital.
+- D05 (atualizado no fluxo de elegibilidade da branch brenda): requisitos
+  obrigatórios não participam do índice. Fórmula, critérios e pesos adicionais
+  pertencem ao edital e são persistidos no banco; a interface não define pontuação.
 - D06 (confirmado pelo usuário): históricos/documentos são dados estruturados
   e referências, sem upload ou interpretação automática de PDFs.
 - D07: referências documentais significam informação declarada pelo aluno,
@@ -68,7 +70,7 @@ O índice mede aderência às regras cadastradas; não é probabilidade de aprov
 1. Definir contratos validados de perfil, edital, requisito e resultado.
 2. Implementar domínio puro: presença, comparação, pontuação e elegibilidade.
 3. Persistir perfis, editais e snapshots de simulação em SQLite.
-4. Expor consulta/atualização de perfil e execução/consulta de simulação via FastAPI.
+4. Consultar elegibilidade sem alterar perfil ou criar histórico; expor consulta/atualização de perfil e execução/consulta de simulação via FastAPI.
 5. Derivar testes dos cenários 1–5 da seção 8.1 e das regras acima.
 6. Confrontar especificação, código e testes; registrar resultados em SDD.txt.
 

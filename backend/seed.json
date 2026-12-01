@@ -346,5 +346,29 @@
         "peso": 0
       }
     ]
+  },
+  {
+    "id": "demo-compatibilidade",
+    "universidade": "Universidade Demonstração",
+    "titulo": "Teste de Compatibilidade",
+    "cidade": "Toronto",
+    "pais": "Canadá",
+    "area": "Engenharia e Tecnologia",
+    "meses": 6,
+    "nivel": "graduação",
+    "idioma": "Inglês",
+    "proficiencia": "B1",
+    "bolsa": "Bolsa parcial",
+    "beneficio": "CAD 500/mês",
+    "vagas": 3,
+    "ativa": true,
+    "requisitos": [
+      {
+        "campo": "nivel",
+        "rotulo": "Nível acadêmico (graduação)",
+        "esperado": "graduação",
+        "obrigatorio": true
+      }
+    ]
   }
 ]

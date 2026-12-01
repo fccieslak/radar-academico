@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS oportunidades (
     meses INTEGER NOT NULL CHECK(meses > 0),
     nivel TEXT NOT NULL CHECK(nivel IN ('graduação', 'pós-graduação')),
     idioma TEXT NOT NULL,
-    proficiencia TEXT NOT NULL,
+    proficiencia TEXT,
     bolsa TEXT NOT NULL,
     beneficio TEXT NOT NULL,
     vagas INTEGER NOT NULL CHECK(vagas >= 0),

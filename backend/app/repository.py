@@ -112,7 +112,7 @@ class Repository:
         self.connection.execute(
             f"INSERT INTO oportunidades({','.join(columns)},requisitos) "
             f"VALUES({','.join('?' for _ in range(len(columns) + 1))})",
-            (*[int(opportunity[c]) if c == "ativa" else opportunity[c] for c in columns],
+            (*[int(opportunity[c]) if c == "ativa" else opportunity.get(c) for c in columns],
              dump(opportunity["requisitos"])),
         )
 

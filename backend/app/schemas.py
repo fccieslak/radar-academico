@@ -172,7 +172,7 @@ class Opportunity(Model):
     meses: int = Field(gt=0)
     nivel: Level
     idioma: Language
-    proficiencia: LanguageLevel
+    proficiencia: LanguageLevel | None = None
     bolsa: Text
     beneficio: Text
     vagas: int = Field(ge=0)

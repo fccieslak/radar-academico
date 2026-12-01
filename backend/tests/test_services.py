@@ -13,7 +13,7 @@ from app.schemas import Profile, Simulation
 from app.security import hash_password, token_digest, verify_password
 from app.seed import seed_catalog
 from app.services import AuthService, RadarService, utc_now
-from tests.helpers import complete_profile
+from tests.helpers import complete_profile, opportunity
 
 
 class ServiceTests(unittest.TestCase):
@@ -150,7 +150,7 @@ class ServiceTests(unittest.TestCase):
         result = self.radar.catalog(filters)
         self.assertEqual([item["id"] for item in result["itens"]], ["milano"])
         self.assertEqual(self.radar.catalog({**filters, "pais": "Japão"})["total"], 0)
-        self.assertEqual(self.radar.catalog({})["total"], 6)
+        self.assertEqual(self.radar.catalog({})["total"], 7)
 
     def test_no_results_has_explanatory_message(self):
         result = self.radar.catalog({"pais": "Japão", "idioma": "Espanhol"})
@@ -159,7 +159,7 @@ class ServiceTests(unittest.TestCase):
         self.assertIn("Altere ou remova", result["mensagem"])
 
     def test_duration_limits_are_inclusive(self):
-        self.assertEqual(self.radar.catalog({"min": 6, "max": 6})["total"], 4)
+        self.assertEqual(self.radar.catalog({"min": 6, "max": 6})["total"], 5)
         self.assertEqual(self.radar.catalog({"min": 12, "max": 12})["total"], 2)
         self.assertEqual(self.radar.catalog({"min": 7, "max": 11})["total"], 0)
 
@@ -174,11 +174,11 @@ class ServiceTests(unittest.TestCase):
         all_items = self.radar.catalog({})["itens"]
         first = self.radar.catalog({"limite": 2, "offset": 0})
         second = self.radar.catalog({"limite": 2, "offset": 2})
-        self.assertEqual(first["total"], 6)
+        self.assertEqual(first["total"], 7)
         self.assertEqual(first["itens"] + second["itens"], all_items[:4])
         beyond = self.radar.catalog({"offset": 100})
         self.assertEqual(beyond["itens"], [])
-        self.assertEqual(beyond["total"], 6)
+        self.assertEqual(beyond["total"], 7)
 
     def test_inactive_expired_and_last_day_in_catalog_and_filter_options(self):
         with self.db.connect() as conn:
@@ -217,6 +217,42 @@ class ServiceTests(unittest.TestCase):
         elapsed = perf_counter() - start
         self.assertTrue(result["elegivel"])
         self.assertLess(elapsed, 3, f"Simulação levou {elapsed:.3f}s")
+
+
+    def test_language_and_level_filters_are_independent_without_proficiency(self):
+        sem_proficiencia = {
+            **opportunity(),
+            "id": "buenos-aires",
+            "universidade": "Universidad de Buenos Aires",
+            "titulo": "Sistemas de Informação",
+            "cidade": "Buenos Aires",
+            "pais": "Argentina",
+            "area": "Tecnologia e Informação",
+            "nivel": "pós-graduação",
+            "idioma": "Espanhol",
+            "proficiencia": None,
+        }
+        with self.db.connect() as conn:
+            Repository(conn).add_opportunity(sem_proficiencia)
+
+        # Cenário A: busca somente por idioma (inclui oportunidade sem proficiência e de qualquer nível)
+        so_idioma = self.radar.catalog({"idioma": "Espanhol"})
+        ids_idioma = {item["id"] for item in so_idioma["itens"]}
+        self.assertIn("salamanca", ids_idioma)
+        self.assertIn("buenos-aires", ids_idioma)
+
+        # Cenário B: busca combinada por idioma e nível acadêmico
+        combinado = self.radar.catalog({"idioma": "Espanhol", "nivel": "graduação"})
+        ids_combinado = {item["id"] for item in combinado["itens"]}
+        self.assertIn("salamanca", ids_combinado)
+        self.assertNotIn("buenos-aires", ids_combinado)
+
+        # Cenário C: busca somente por nível acadêmico (sem idioma)
+        so_nivel = self.radar.catalog({"nivel": "pós-graduação"})
+        ids_nivel = {item["id"] for item in so_nivel["itens"]}
+        self.assertIn("buenos-aires", ids_nivel)
+        self.assertIn("munique", ids_nivel)
+        self.assertNotIn("salamanca", ids_nivel)
 
 
 if __name__ == "__main__":

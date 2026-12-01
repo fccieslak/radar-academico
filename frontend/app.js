@@ -3,7 +3,8 @@ import { imagens } from './imagens.js';
 import { api, ApiError, lerToken, salvarToken, limparSessao, pedirLogin, destinoSeguro } from './api.js';
 
 import { MODO_USA_PERFIL_EXEMPLO } from './config.js';
-import { PERFIL_EXEMPLO } from './perfil-exemplo.js';
+import { PERFIL_EXEMPLO, CONCEITOS_EXEMPLO } from './perfil-exemplo.js';
+import { FORMULAS, configuracaoDoEdital, dimensoesDoCriterio, avaliarCriteriosAdicionais, consolidar } from './compatibilidade.js';
 
 // Modo mock: grava o perfil de exemplo na conta antes de consultar/simular.
 async function aplicarPerfilExemplo() {
@@ -68,9 +69,11 @@ function atualizarSlots(raiz, valores) {
 }
 
 function valoresEdital(item) {
-  return { ...item,
+  return {
+    ...item,
     nivel: item.nivel === 'graduação' ? 'Graduação' : 'Pós-graduação',
-    meses: `${item.meses} meses`, idioma: `${item.idioma} ${item.proficiencia}`,
+    meses: `${item.meses} meses`,
+    idioma: item.proficiencia ? `${item.idioma} ${item.proficiencia}` : item.idioma,
     local: `${item.cidade}, ${item.pais}`, vagas: `${item.vagas} vagas`,
     inscricoes: item.data_limite ? item.data_limite.split('-').reverse().join('/') : '',
     imagem: imagens[item.id] || '',
@@ -86,30 +89,146 @@ function opcoes(select, valores) {
   for (const valor of valores) select.append(new Option(valor, valor));
 }
 
+function iniciarTituloAnimado() {
+  const alvo = document.getElementById('titulo-animado');
+  if (!alvo) return;
+  const frases = [
+    'Para onde sua formação irá te levar?',
+    'Descubra novas oportunidades acadêmicas.',
+    'Explore universidades ao redor do mundo.',
+    'Encontre oportunidades alinhadas ao seu perfil.',
+  ];
+  const reduzir = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  let indice = 0;
+  setInterval(() => {
+    indice = (indice + 1) % frases.length;
+    if (reduzir) { alvo.textContent = frases[indice]; return; }
+    alvo.classList.add('is-saindo');
+    setTimeout(() => {
+      alvo.textContent = frases[indice];
+      alvo.classList.remove('is-saindo');
+      alvo.classList.add('is-entrando');
+      void alvo.offsetWidth; // força reflow para a transição de entrada
+      alvo.classList.remove('is-entrando');
+    }, 450);
+  }, 3800);
+}
+
 async function iniciarCatalogo() {
+  iniciarTituloAnimado();
   const opcoesApi = await api('/oportunidades/filtros');
   const grade = $('#opportunities-grid');
   const modelo = $('#modelo-edital').content.firstElementChild.cloneNode(true);
   grade.replaceChildren();
-  const abas = $$('.level-tab-btn');
-  const entrada = Object.fromEntries(chavesFiltros.filter(campo => campo !== 'nivel').map(campo => [campo, $('#' + campo)]));
-  const paineis = $$('.filter-trigger-btn');
-  let nivel = ['graduação', 'pós-graduação'].includes(params.get('nivel')) ? params.get('nivel') : '';
+  const entrada = Object.fromEntries(chavesFiltros.map(campo => [campo, $('#' + campo)]));
+  const proficienciaFiltro = $('#proficiencia-filtro');
+  const dropdownDestino = $('#dropdown-destino');
+  const btnDestino = $('#btn-destino');
+  const menuDestino = $('#menu-destino');
+  const rotuloDestino = $('#rotulo-destino');
+  const badgeTipoDestino = $('#badge-tipo-destino');
+  const iconeDestino = $('#icone-destino');
+  const listaPaisesOpcoes = $('#lista-paises-opcoes');
+  const blocoFiltrosEstruturados = $('#bloco-filtros-estruturados');
+  const btnAlternarFiltros = $('#btn-alternar-filtros');
+  const textoAlternarFiltros = $('#texto-alternar-filtros');
+  const iconeAlternarFiltros = $('#icone-alternar-filtros');
+  const resumoFiltrosAtivos = $('#resumo-filtros-ativos');
+  let regiaoSelecionada = '';
   let offset = /^\d+$/.test(params.get('offset') || '') && Number.isSafeInteger(Number(params.get('offset'))) ? Number(params.get('offset')) : 0;
   let total = 0;
   const limite = 20;
-  let painelAberto = null;
   let controller;
   let temporizador;
   let geracao = 0;
 
-  for (const campo of ['area', 'idioma', 'pais', 'bolsa']) {
+  for (const campo of ['area', 'idioma', 'bolsa']) {
     opcoes(entrada[campo], opcoesApi[campo]);
     // Um filtro da URL pode já não existir nas opções atuais. Mantém a busca explícita.
     const valor = params.get(campo);
     if (valor && !opcoesApi[campo].includes(valor)) opcoes(entrada[campo], [valor]);
   }
-  for (const [campo, input] of Object.entries(entrada)) input.value = (params.get(campo) || '').slice(0, 200);
+
+  // Popula países no dropdown customizado de destino
+  const paisesDisponiveis = [...opcoesApi.pais];
+  const paisUrl = (params.get('pais') || '').slice(0, 200);
+  if (paisUrl && !paisesDisponiveis.includes(paisUrl)) paisesDisponiveis.push(paisUrl);
+  for (const nomePais of paisesDisponiveis) {
+    const btnOpcao = document.createElement('button');
+    btnOpcao.type = 'button';
+    btnOpcao.className = 'radar-destino-opcao radar-destino-opcao--pais';
+    btnOpcao.setAttribute('role', 'option');
+    btnOpcao.setAttribute('aria-selected', 'false');
+    btnOpcao.dataset.destinoTipo = 'pais';
+    btnOpcao.dataset.destinoValor = nomePais;
+    const icone = document.createElement('span');
+    icone.className = 'material-symbols-outlined text-[18px]';
+    icone.setAttribute('aria-hidden', 'true');
+    icone.textContent = 'location_on';
+    const texto = document.createElement('span');
+    texto.className = 'radar-destino-opcao-texto';
+    texto.textContent = nomePais;
+    btnOpcao.append(icone, texto);
+    listaPaisesOpcoes.append(btnOpcao);
+  }
+
+  for (const [campo, input] of Object.entries(entrada)) {
+    if (campo === 'nivel') {
+      input.value = ['graduação', 'pós-graduação'].includes(params.get('nivel')) ? params.get('nivel') : '';
+    } else {
+      input.value = (params.get(campo) || '').slice(0, 200);
+    }
+  }
+
+  function sincronizarVisualDestino() {
+    const valorPais = entrada.pais.value.trim();
+    const valorAtivo = regiaoSelecionada || valorPais;
+    const tipoAtivo = regiaoSelecionada ? 'regiao' : valorPais ? 'pais' : 'todos';
+    rotuloDestino.textContent = valorAtivo || 'Todos os destinos';
+    badgeTipoDestino.hidden = tipoAtivo !== 'regiao';
+    iconeDestino.textContent = tipoAtivo === 'regiao' ? 'travel_explore' : tipoAtivo === 'pais' ? 'location_on' : 'public';
+    for (const opcao of $$('[data-destino-tipo]', menuDestino)) {
+      const selecionada = opcao.dataset.destinoTipo === tipoAtivo && opcao.dataset.destinoValor === valorAtivo;
+      opcao.classList.toggle('is-ativa', selecionada);
+      opcao.setAttribute('aria-selected', String(selecionada));
+    }
+  }
+
+  function fecharMenuDestino(devolverFoco = false) {
+    if (menuDestino.hidden) return;
+    menuDestino.hidden = true;
+    btnDestino.setAttribute('aria-expanded', 'false');
+    if (devolverFoco) btnDestino.focus();
+  }
+
+  sincronizarVisualDestino();
+
+  function contarFiltrosEstruturadosAtivos() {
+    let contagem = 0;
+    if (entrada.pais.value.trim() || regiaoSelecionada) contagem++;
+    if (entrada.bolsa.value.trim()) contagem++;
+    if (entrada.area.value.trim()) contagem++;
+    if (entrada.nivel.value.trim()) contagem++;
+    if (entrada.idioma.value.trim()) contagem++;
+    if (proficienciaFiltro?.value) contagem++;
+    if (entrada.min.value.trim()) contagem++;
+    if (entrada.max.value.trim()) contagem++;
+    return contagem;
+  }
+
+  function atualizarEstadoPainelFiltros() {
+    const recolhido = blocoFiltrosEstruturados.hidden;
+    const ativos = contarFiltrosEstruturadosAtivos();
+    textoAlternarFiltros.textContent = recolhido ? 'Mostrar filtros' : 'Ocultar filtros';
+    iconeAlternarFiltros.textContent = recolhido ? 'expand_more' : 'expand_less';
+    btnAlternarFiltros.setAttribute('aria-expanded', String(!recolhido));
+    if (recolhido && ativos > 0) {
+      resumoFiltrosAtivos.textContent = ativos === 1 ? '1 filtro aplicado' : `${ativos} filtros aplicados`;
+      resumoFiltrosAtivos.hidden = false;
+    } else {
+      resumoFiltrosAtivos.hidden = true;
+    }
+  }
 
   function paginacao(carregando = false) {
     $('#pagina-anterior').disabled = carregando || offset === 0;
@@ -159,7 +278,7 @@ async function iniciarCatalogo() {
     controller?.abort();
     clearTimeout(temporizador);
     const versao = ++geracao;
-    const filtros = { nivel };
+    const filtros = {};
     for (const [campo, input] of Object.entries(entrada)) filtros[campo] = input.value.trim();
     const erro = !entrada.min.validity.valid || !entrada.max.validity.valid ||
       (filtros.min && filtros.max && Number(filtros.min) > Number(filtros.max));
@@ -177,67 +296,91 @@ async function iniciarCatalogo() {
     $('#catalogo-status').textContent = 'Buscando oportunidades…';
     grade.setAttribute('aria-busy', String(!erro));
     paginacao(true);
-    const rotulos = { area: 'Área de Estudo', duracao: 'Duração', idioma: 'Idioma', pais: 'País', bolsa: 'Bolsa' };
-    for (const botao of paineis) {
-      const campo = botao.id.replace('btn-filter-', '');
-      const valor = campo === 'duracao'
-        ? (filtros.min && filtros.max ? `${filtros.min}–${filtros.max} meses` :
-          filtros.min ? `A partir de ${filtros.min} meses` : filtros.max ? `Até ${filtros.max} meses` : '')
-        : filtros[campo];
-      botao.querySelector('.filter-btn-label').textContent = valor || rotulos[campo];
-      botao.classList.toggle('radar-ativo', Boolean(valor));
+
+    function atualizarDestaquesCampos() {
+      for (const campoEl of $$('[data-campo-filtro]')) {
+        const chave = campoEl.dataset.campoFiltro;
+        const ativo = chave === 'pais'
+          ? Boolean(entrada.pais.value.trim() || regiaoSelecionada)
+          : chave === 'proficiencia'
+            ? Boolean(proficienciaFiltro?.value)
+            : Boolean(entrada[chave]?.value.trim());
+        campoEl.classList.toggle('is-selecionado', ativo);
+      }
     }
-    for (const aba of abas) {
-      const valor = ({ graduacao: 'graduação', pos: 'pós-graduação' })[aba.dataset.level] ?? '';
-      aba.className = 'level-tab-btn px-space-md py-1.5 rounded-full font-label-sm text-label-sm ' +
-        (nivel === valor ? 'bg-surface-container-lowest text-primary shadow-sm font-bold' : 'text-on-surface-variant');
-      aba.setAttribute('aria-pressed', String(nivel === valor));
-    }
+    atualizarDestaquesCampos();
+    atualizarEstadoPainelFiltros();
+
     if (erro) return;
     if (adiar) temporizador = setTimeout(() => carregar(consulta, versao), 250);
     else return carregar(consulta, versao);
   }
 
-  function fecharPainel(devolverFoco = false) {
-    if (!painelAberto) return;
-    document.getElementById(painelAberto.getAttribute('aria-controls')).hidden = true;
-    painelAberto.setAttribute('aria-expanded', 'false');
-    if (devolverFoco) painelAberto.focus();
-    painelAberto = null;
-  }
-  for (const botao of paineis) {
-    const painel = document.getElementById(botao.getAttribute('aria-controls'));
-    botao.addEventListener('click', () => {
-      const jaAberto = painelAberto === botao;
-      fecharPainel();
-      if (jaAberto) return;
-      painelAberto = botao;
-      painel.hidden = false;
-      botao.setAttribute('aria-expanded', 'true');
-      painel.style.removeProperty('--radar-painel-esquerda');
-      const excesso = painel.getBoundingClientRect().right + 12 - innerWidth;
-      painel.style.setProperty('--radar-painel-esquerda', `${-Math.max(0, excesso)}px`);
-      painel.querySelector('input, select').focus();
-    });
-    painel.querySelector('.radar-fechar').addEventListener('click', () => fecharPainel(true));
-  }
+  btnDestino.addEventListener('click', () => {
+    const abrir = menuDestino.hidden;
+    menuDestino.hidden = !abrir;
+    btnDestino.setAttribute('aria-expanded', String(abrir));
+  });
+  menuDestino.addEventListener('click', evento => {
+    const opcao = evento.target.closest('[data-destino-tipo]');
+    if (!opcao) return;
+    const { destinoTipo, destinoValor } = opcao.dataset;
+    const paisAnterior = entrada.pais.value;
+    if (destinoTipo === 'regiao') {
+      regiaoSelecionada = destinoValor;
+      entrada.pais.value = '';
+    } else if (destinoTipo === 'pais') {
+      regiaoSelecionada = '';
+      entrada.pais.value = destinoValor;
+    } else {
+      regiaoSelecionada = '';
+      entrada.pais.value = '';
+    }
+    sincronizarVisualDestino();
+    fecharMenuDestino(true);
+    if (entrada.pais.value !== paisAnterior) {
+      atualizar();
+    } else {
+      dropdownDestino.classList.toggle('is-selecionado', Boolean(regiaoSelecionada));
+      atualizarEstadoPainelFiltros();
+    }
+  });
   document.addEventListener('click', evento => {
-    if (!evento.target.closest('.filter-dropdown-wrapper')) fecharPainel();
+    if (!evento.target.closest('#dropdown-destino')) fecharMenuDestino();
   });
-  document.addEventListener('keydown', evento => { if (evento.key === 'Escape') fecharPainel(true); });
-  for (const aba of abas) aba.addEventListener('click', () => {
-    nivel = ({ graduacao: 'graduação', pos: 'pós-graduação' })[aba.dataset.level] ?? '';
-    atualizar();
+  document.addEventListener('keydown', evento => {
+    if (evento.key === 'Escape') fecharMenuDestino(true);
   });
-  for (const input of Object.values(entrada)) input.addEventListener('input', () => atualizar({ adiar: true }));
-  $('#explorar').closest('form').addEventListener('submit', evento => {
+
+  if (proficienciaFiltro) {
+    proficienciaFiltro.addEventListener('change', () => {
+      const campoProf = $('[data-campo-filtro="proficiencia"]');
+      campoProf?.classList.toggle('is-selecionado', Boolean(proficienciaFiltro.value));
+      atualizarEstadoPainelFiltros();
+    });
+  }
+
+  btnAlternarFiltros.addEventListener('click', () => {
+    fecharMenuDestino();
+    blocoFiltrosEstruturados.hidden = !blocoFiltrosEstruturados.hidden;
+    atualizarEstadoPainelFiltros();
+  });
+  for (const [campo, input] of Object.entries(entrada)) {
+    if (campo === 'pais') continue;
+    const evento = input.tagName === 'SELECT' ? 'change' : 'input';
+    input.addEventListener(evento, () => atualizar({ adiar: evento === 'input' }));
+  }
+  $('#form-filtros').addEventListener('submit', evento => {
     evento.preventDefault();
     atualizar();
   });
   for (const botao of [$('#btn-reset-all-filters'), $('#limpar-vazio')]) {
     botao.addEventListener('click', () => {
-      nivel = '';
       for (const input of Object.values(entrada)) input.value = '';
+      regiaoSelecionada = '';
+      if (proficienciaFiltro) proficienciaFiltro.value = '';
+      sincronizarVisualDestino();
+      fecharMenuDestino();
       atualizar();
       if (botao.id === 'limpar-vazio') entrada.busca.focus();
     });
@@ -437,48 +580,169 @@ function conectarSimulacao(botao) {
   });
 }
 
+function avaliarElegibilidade(editalObj, perfilAluno) {
+  // Regra binária: considera somente requisitos obrigatórios; não usa proporção de atendimento.
+  const itens = editalObj.requisitos.filter(c => c.obrigatorio).map(criterio => {
+    const valor = obterValorPerfil(perfilAluno, criterio, editalObj);
+    return { criterio, valor, estado: avaliarPrevia(criterio, valor) };
+  });
+  const atendidos = itens.filter(i => i.estado === 'atendido');
+  const naoAtendidos = itens.filter(i => i.estado === 'não atendido');
+  const pendentes = itens.filter(i => i.estado === 'ausente');
+  const situacao = pendentes.length ? 'incompleta' : naoAtendidos.length ? 'nao_elegivel' : 'elegivel';
+  return { situacao, atendidos, naoAtendidos, pendentes };
+}
+
+function criarElemento(tag, classe, texto) {
+  const el = document.createElement(tag);
+  if (classe) el.className = classe;
+  if (texto !== undefined) el.textContent = texto;
+  return el;
+}
+
+function renderCriteriosAdicionaisInfo(config) {
+  const formula = FORMULAS[config.formula];
+  $('#badge-formula-edital').textContent = config.criterios.length ? `Fórmula: ${formula.nome}` : 'Fórmula: não aplicável';
+  $('#sem-adicionais').hidden = config.criterios.length > 0;
+  $('#requisitos-adicionais').replaceChildren(...config.criterios.map(criterio => {
+    const card = criarElemento('div', 'radar-card-criterio');
+    card.append(criarElemento('h3', 'text-title-md font-bold text-on-surface', criterio.rotulo));
+    const lista = criarElemento('ul', 'text-body-sm text-on-surface-variant mt-2 grid gap-1');
+    for (const dim of dimensoesDoCriterio(criterio)) {
+      const li = criarElemento('li', 'flex items-center justify-between gap-2');
+      li.append(criarElemento('span', '', dim.rotulo));
+      if (formula.usaPesos) li.append(criarElemento('span', 'radar-badge radar-badge-info', `Peso ${dim.peso}`));
+      lista.append(li);
+    }
+    card.append(lista);
+    return card;
+  }));
+}
+
+function renderResultadoElegibilidade(resultado) {
+  const painel = $('#painel-resultado-elegibilidade');
+  const textos = {
+    elegivel: { dado: 'compativel', badge: 'radar-badge radar-badge-sucesso', icone: 'check_circle', cor: 'text-emerald-600',
+      rotulo: 'Elegível', titulo: 'Elegível', texto: 'Todos os requisitos obrigatórios foram atendidos. Você pode se candidatar agora; simular a compatibilidade é opcional.' },
+    nao_elegivel: { dado: 'incompativel', badge: 'radar-badge radar-badge-erro', icone: 'cancel', cor: 'text-red-600',
+      rotulo: 'Não elegível', titulo: 'Não elegível', texto: 'Pelo menos um requisito obrigatório não foi atendido. A candidatura e a simulação de compatibilidade estão indisponíveis.' },
+    incompleta: { dado: 'incompleta', badge: 'radar-badge radar-badge-alerta', icone: 'pending_actions', cor: 'text-amber-600',
+      rotulo: 'Avaliação incompleta', titulo: 'Avaliação incompleta', texto: 'Faltam informações ou documentos para verificar algum requisito obrigatório. Complete o perfil e verifique novamente; até lá a candidatura e a simulação ficam indisponíveis.' },
+  }[resultado.situacao];
+  painel.dataset.situacao = textos.dado;
+  $('#badge-resultado-elegibilidade').className = textos.badge;
+  $('#badge-resultado-elegibilidade').textContent = textos.rotulo;
+  $('#icone-resultado-elegibilidade').textContent = textos.icone;
+  $('#icone-resultado-elegibilidade').className = `material-symbols-outlined text-[36px] shrink-0 ${textos.cor}`;
+  $('#titulo-resultado-elegibilidade').textContent = textos.titulo;
+  $('#texto-resultado-elegibilidade').textContent = textos.texto;
+  const motivos = [
+    ...resultado.naoAtendidos.map(i => `⛔ Não atendido: ${i.criterio.rotulo} (exigido: ${textoCriterio(i.criterio, i.criterio.esperado)}; seu perfil: ${textoCriterio(i.criterio, i.valor)}).`),
+    ...resultado.pendentes.map(i => `⚠️ Pendente: ${i.criterio.rotulo}. Informe este dado ou documento no perfil.`),
+    ...(resultado.situacao === 'elegivel' ? [`✓ ${resultado.atendidos.length} de ${resultado.atendidos.length} requisitos obrigatórios atendidos.`] : []),
+  ];
+  $('#lista-motivos-elegibilidade').replaceChildren(...motivos.map(m => criarElemento('li', '', m)));
+  const elegivel = resultado.situacao === 'elegivel';
+  $('#btn-candidatar').disabled = !elegivel;
+  $('#btn-simular-compatibilidade').disabled = !elegivel;
+  $('#nota-acoes-elegibilidade').textContent = elegivel
+    ? 'A candidatura não depende da simulação, e nenhuma pontuação mínima de compatibilidade é exigida.'
+    : 'Ações indisponíveis até que todos os requisitos obrigatórios sejam atendidos.';
+  $('#aviso-candidatura').hidden = true;
+  if (!elegivel) $('#secao-compatibilidade').hidden = true;
+  $('#bloco-resultado-elegibilidade').hidden = false;
+}
+
+function renderSimulacaoCompatibilidade(config, perfilAluno, editalObj) {
+  const secao = $('#secao-compatibilidade');
+  const formula = FORMULAS[config.formula];
+  const conceitos = MODO_USA_PERFIL_EXEMPLO ? CONCEITOS_EXEMPLO : {};
+  const avaliados = avaliarCriteriosAdicionais(config, perfilAluno, editalObj, conceitos);
+  const itens = avaliados.flatMap(a => a.dimensoes);
+  const consolidado = consolidar(config.formula, itens);
+
+  const cabecalho = criarElemento('div', 'flex flex-col gap-1');
+  const titulo = criarElemento('div', 'flex items-center gap-2 flex-wrap');
+  titulo.append(criarElemento('span', 'radar-badge radar-badge-adicional font-bold', 'Etapa 2 · Opcional'),
+    criarElemento('h2', 'text-headline-sm font-bold text-on-surface', 'Simulação de compatibilidade'));
+  cabecalho.append(titulo, criarElemento('p', 'text-body-md text-on-surface-variant',
+    'Considera apenas os critérios adicionais. Os requisitos obrigatórios não entram no cálculo.'));
+
+  const resumo = criarElemento('div', 'rounded-2xl bg-surface-container-lowest border border-surface-container-high/60 p-space-lg flex flex-col sm:flex-row gap-space-lg items-start sm:items-center');
+  const medidor = criarElemento('div', 'radar-medidor bg-primary/10 border-primary/30 shrink-0');
+  medidor.append(criarElemento('strong', 'text-primary font-black ' + (consolidado.valor === null ? 'text-[22px]' : 'text-[36px]'),
+    consolidado.valor === null ? 'Não aplicável' : `${consolidado.valor}%`),
+    criarElemento('span', 'text-on-surface-variant text-[11px] font-bold uppercase tracking-wider', 'Compatibilidade'));
+  const explicacao = criarElemento('div', 'flex flex-col gap-1');
+  explicacao.append(criarElemento('span', 'radar-badge radar-badge-info self-start', `Fórmula: ${formula.nome}`));
+  if (consolidado.valor === null) {
+    explicacao.append(criarElemento('p', 'text-body-md text-on-surface', 'Este edital não possui critérios adicionais para calcular o percentual de compatibilidade.'));
+  } else {
+    explicacao.append(criarElemento('p', 'text-body-sm text-on-surface-variant', formula.descricao),
+      criarElemento('p', 'text-body-md font-semibold text-on-surface', `Cálculo: ${consolidado.calculo} = ${consolidado.valor}%`));
+  }
+  explicacao.append(criarElemento('p', 'text-body-sm text-on-surface-variant',
+    'O índice é informativo: mostra a correspondência do seu perfil com os critérios valorizados e não indica o resultado do processo seletivo.'));
+  resumo.append(medidor, explicacao);
+
+  const grade = criarElemento('div', 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-space-md');
+  for (const { criterio, dimensoes } of avaliados) {
+    const card = criarElemento('div', 'radar-card-criterio');
+    card.append(criarElemento('h3', 'text-title-md font-bold text-on-surface', criterio.rotulo));
+    for (const dim of dimensoes) {
+      const bloco = criarElemento('div', 'mt-3');
+      const linha = criarElemento('div', 'flex justify-between items-center gap-2 text-body-sm font-semibold');
+      linha.append(criarElemento('span', '', dim.rotulo), criarElemento('span', 'font-bold text-primary', `${dim.pontuacao}%`));
+      const barra = criarElemento('div', 'radar-barra-progresso');
+      const valor = criarElemento('div', 'radar-barra-valor');
+      valor.style.width = `${dim.pontuacao}%`;
+      valor.dataset.pontuacao = String(dim.pontuacao);
+      barra.append(valor);
+      bloco.append(linha, barra);
+      if (formula.usaPesos) bloco.append(criarElemento('span', 'radar-badge radar-badge-info', `Peso ${dim.peso}`));
+      bloco.append(criarElemento('p', 'text-[12px] text-on-surface-variant italic mt-1', dim.explicacao));
+      card.append(bloco);
+    }
+    grade.append(card);
+  }
+  secao.replaceChildren(cabecalho, resumo, ...(avaliados.length ? [grade] : []));
+  secao.hidden = false;
+  secao.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 async function iniciarDetalhes() {
   if (!params.get('edital')) throw new Error('Escolha uma oportunidade no catálogo.');
   edital = await api(`/oportunidades/${encodeURIComponent(params.get('edital'))}`);
   atualizarSlots($('main'), valoresEdital(edital));
-  const botao = $('[data-resultado]');
-  botao.href = '#';
-  conectarSimulacao(botao);
 
-  // Tenta carregar perfil para exibir comparação imediata
+  try { await aplicarPerfilExemplo(); } catch { }
   let perfilAluno = null;
-  try { await aplicarPerfilExemplo(); } catch {}
-  try { perfilAluno = await api('/perfil'); } catch {}
+  try { perfilAluno = await api('/perfil'); } catch { }
   if (MODO_USA_PERFIL_EXEMPLO) {
     const aviso = document.createElement('p');
     aviso.className = 'radar-aviso radar-aviso-alerta';
-    aviso.textContent = 'Modo perfil de exemplo ativo: os dados do seu perfil são fictícios (MODO_USA_PERFIL_EXEMPLO em config.js).';
+    aviso.textContent = 'Modo perfil de exemplo ativo: os dados do seu perfil e os conceitos das disciplinas são fictícios (MODO_USA_PERFIL_EXEMPLO em config.js).';
     $('#erro-simulacao').before(aviso);
   }
 
   const obrigatorios = edital.requisitos.filter(c => c.obrigatorio);
-  const adicionais = edital.requisitos.filter(c => !c.obrigatorio);
+  const config = configuracaoDoEdital(edital.id);
+  const renderObrigatorios = perfilComparado => $('#requisitos-obrigatorios')
+    .replaceChildren(...obrigatorios.map(c => cartaoDetalhesCriterio(c, perfilComparado, edital)));
+  renderObrigatorios(null);
+  renderCriteriosAdicionaisInfo(config);
 
-  const containerObrigatorios = $('#requisitos-obrigatorios');
-  if (containerObrigatorios) {
-    containerObrigatorios.replaceChildren(...obrigatorios.map(c => cartaoDetalhesCriterio(c, perfilAluno, edital)));
-  }
-
-  const containerAdicionais = $('#requisitos-adicionais');
-  if (containerAdicionais) {
-    if (adicionais.length === 0) {
-      $('#sem-adicionais')?.removeAttribute('hidden');
-    } else {
-      $('#sem-adicionais')?.setAttribute('hidden', 'true');
-      containerAdicionais.replaceChildren(...adicionais.map(c => cartaoDetalhesCriterio(c, perfilAluno, edital)));
-    }
-  }
-
-  // Compatibilidade legada
-  const containerLegado = $('#requisitos');
-  if (containerLegado) {
-    containerLegado.replaceChildren(...edital.requisitos.map(item => cartaoCriterio(item)));
-  }
+  $('#btn-verificar-elegibilidade').addEventListener('click', () => {
+    renderObrigatorios(perfilAluno);
+    renderResultadoElegibilidade(avaliarElegibilidade(edital, perfilAluno));
+    $('#bloco-resultado-elegibilidade').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  $('#btn-simular-compatibilidade').addEventListener('click', () => renderSimulacaoCompatibilidade(config, perfilAluno, edital));
+  $('#btn-candidatar').addEventListener('click', () => {
+    const aviso = $('#aviso-candidatura');
+    aviso.textContent = `Candidatura para ${edital.universidade} iniciada. Neste protótipo o envio não é executado.`;
+    aviso.hidden = false;
+  });
 }
 
 async function iniciarResultado() {

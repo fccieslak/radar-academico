@@ -94,44 +94,75 @@
 <div><p data-slot="inscricoes" class="text-headline-sm font-bold text-on-surface"></p></div>
 </div>
 </div>
-<!-- Requisitos do Edital: Visual, Conciso e Sem Texto Longo -->
-<div class="relative w-full rounded-3xl bg-gradient-to-br from-primary via-primary-container to-surface-tint p-space-lg sm:p-space-2xl text-on-primary shadow-2xl overflow-hidden mt-space-md"><div class="absolute -right-20 -bottom-20 w-96 h-96 rounded-full bg-secondary-container/20 blur-3xl pointer-events-none"></div><div class="relative z-10 max-w-3xl mx-auto flex flex-col items-center text-center"><span class="inline-flex items-center gap-1.5 px-space-md py-1 rounded-full bg-on-primary/15 backdrop-blur-md text-on-primary font-label-md text-label-md font-bold mb-space-md"><span class="material-symbols-outlined text-[18px] text-secondary-fixed" aria-hidden="true">auto_awesome</span>Simulador de compatibilidade</span><h2 class="font-headline-lg sm:font-display-lg text-headline-lg sm:text-display-lg font-black tracking-tight leading-tight mb-space-sm text-on-primary">Confira sua compatibilidade com o edital</h2><p class="font-body-lg text-body-lg text-primary-fixed mb-space-xl max-w-xl">Compare os dados do seu perfil com os requisitos obrigatórios e os critérios pontuáveis.</p><div class="flex flex-col sm:flex-row items-center gap-space-md w-full justify-center"><a class="w-full sm:w-auto px-space-xl py-space-md rounded-full bg-secondary hover:bg-secondary-container text-on-secondary font-headline-sm text-headline-sm font-extrabold shadow-xl hover:shadow-2xl hover:scale-105 active:scale-95 transition-all duration-200 flex items-center justify-center gap-space-sm cursor-pointer group" id="simulate-modal-trigger" href="resultado.html" data-resultado=""><span class="material-symbols-outlined text-[28px] group-hover:rotate-45 transition-transform" aria-hidden="true">radar</span><span>Simular Minha Compatibilidade</span></a></div></div></div>
+<!-- ETAPA 1: Verificação de elegibilidade (primeira etapa do fluxo) -->
+<div class="relative w-full rounded-3xl bg-gradient-to-br from-primary via-primary-container to-surface-tint p-space-lg sm:p-space-xl text-on-primary shadow-2xl overflow-hidden mt-space-md"><div class="absolute -right-20 -bottom-20 w-96 h-96 rounded-full bg-secondary-container/20 blur-3xl pointer-events-none"></div><div class="relative z-10 max-w-3xl mx-auto flex flex-col items-center text-center"><span class="inline-flex items-center gap-1.5 px-space-md py-1 rounded-full bg-on-primary/15 backdrop-blur-md text-on-primary font-label-md text-label-md font-bold mb-space-md"><span class="material-symbols-outlined text-[18px] text-secondary-fixed" aria-hidden="true">fact_check</span>Etapa 1 · Elegibilidade</span><h2 class="font-headline-lg text-headline-lg font-black tracking-tight leading-tight mb-space-sm text-on-primary">Verifique se você pode se candidatar</h2><p class="font-body-lg text-body-lg text-primary-fixed mb-space-lg max-w-xl">Comparamos o seu perfil apenas com os requisitos obrigatórios do edital. Se todos forem atendidos, você poderá se candidatar e, se quiser, simular sua compatibilidade.</p><button type="button" id="btn-verificar-elegibilidade" class="w-full sm:w-auto px-space-xl py-space-md rounded-full bg-secondary hover:bg-secondary-container text-on-secondary font-headline-sm text-headline-sm font-extrabold shadow-xl hover:shadow-2xl hover:scale-105 active:scale-95 transition-all duration-200 flex items-center justify-center gap-space-sm cursor-pointer"><span class="material-symbols-outlined text-[26px]" aria-hidden="true">verified_user</span><span>Verificar minha elegibilidade</span></button></div></div>
 
 <div class="flex flex-col gap-space-xl mt-space-lg">
   <p id="erro-simulacao" role="alert" class="text-error" hidden></p>
-  
-  <!-- SEÇÃO 1: CRITÉRIOS OBRIGATÓRIOS -->
+
+  <!-- Resultado consolidado da elegibilidade + ações liberadas após a verificação -->
+  <section id="bloco-resultado-elegibilidade" class="flex flex-col gap-space-md" hidden aria-live="polite">
+    <div id="painel-resultado-elegibilidade" class="radar-painel-elegibilidade" data-situacao="incompleta">
+      <div class="flex items-start gap-space-sm">
+        <span id="icone-resultado-elegibilidade" class="material-symbols-outlined text-[36px] shrink-0" aria-hidden="true">help</span>
+        <div class="flex flex-col gap-1">
+          <span id="badge-resultado-elegibilidade" class="radar-badge self-start"></span>
+          <h2 id="titulo-resultado-elegibilidade" class="text-headline-sm font-extrabold leading-tight"></h2>
+          <p id="texto-resultado-elegibilidade" class="text-body-md leading-relaxed"></p>
+        </div>
+      </div>
+      <ul id="lista-motivos-elegibilidade" class="grid gap-1 text-body-sm"></ul>
+      <p class="text-body-sm opacity-85">A elegibilidade é binária: todos os requisitos obrigatórios precisam ser atendidos. Ela não depende da compatibilidade nem de pontuação mínima.</p>
+    </div>
+
+    <div class="flex flex-col sm:flex-row gap-space-sm items-stretch sm:items-center">
+      <button type="button" id="btn-candidatar" class="radar-botao flex items-center justify-center gap-2" disabled>
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">send</span><span>Candidatar-se à oportunidade</span>
+      </button>
+      <button type="button" id="btn-simular-compatibilidade" class="radar-botao-secundario flex items-center justify-center gap-2" disabled>
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">radar</span><span>Simular compatibilidade <small class="font-normal">(opcional)</small></span>
+      </button>
+    </div>
+    <p id="nota-acoes-elegibilidade" class="text-body-sm text-on-surface-variant"></p>
+    <p id="aviso-candidatura" class="radar-aviso radar-aviso-sucesso" role="status" hidden></p>
+  </section>
+
+  <!-- SEÇÃO 1: REQUISITOS OBRIGATÓRIOS -->
   <section class="flex flex-col gap-space-md">
     <div class="flex flex-col gap-1">
       <div class="flex items-center gap-2">
-        <span class="radar-badge radar-badge-obrigatorio font-bold">Eliminatórios</span>
-        <h2 class="text-headline-sm font-bold text-on-surface">Critérios Obrigatórios (Elegibilidade)</h2>
+        <span class="radar-badge radar-badge-obrigatorio font-bold">Elegibilidade</span>
+        <h2 class="text-headline-sm font-bold text-on-surface">Requisitos obrigatórios</h2>
       </div>
       <p class="text-body-md text-on-surface-variant">
-        Todos os critérios abaixo devem ser integralmente atendidos. Caso algum requisito não seja cumprido ou faltem documentos obrigatórios no seu perfil, sua candidatura permanecerá <strong>bloqueada</strong>.
+        Todos os requisitos abaixo devem ser atendidos. Se faltar alguma informação ou documento, a avaliação fica <strong>incompleta</strong>; se algum for descumprido, você não será elegível. Em ambos os casos a candidatura permanece <strong>indisponível</strong>.
       </p>
     </div>
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-space-md" id="requisitos-obrigatorios"></div>
   </section>
 
-  <!-- SEÇÃO 2: CRITÉRIOS ADICIONAIS -->
+  <!-- SEÇÃO 2: CRITÉRIOS ADICIONAIS (informativo, definidos no edital) -->
   <section class="flex flex-col gap-space-md">
     <div class="flex flex-col gap-1">
-      <div class="flex items-center gap-2">
-        <span class="radar-badge radar-badge-adicional font-bold">Classificatórios</span>
-        <h2 class="text-headline-sm font-bold text-on-surface">Critérios Adicionais (Compatibilidade)</h2>
+      <div class="flex items-center gap-2 flex-wrap">
+        <span class="radar-badge radar-badge-adicional font-bold">Compatibilidade</span>
+        <h2 class="text-headline-sm font-bold text-on-surface">Critérios adicionais</h2>
+        <span id="badge-formula-edital" class="radar-badge radar-badge-info"></span>
       </div>
       <p class="text-body-md text-on-surface-variant">
-        Estes critérios são pontuáveis (0% a 100%) e compõem o índice geral de compatibilidade. O não atendimento a um critério adicional <strong>não impede</strong> a sua candidatura.
+        Valorizam o seu perfil, mas <strong>não impedem</strong> a candidatura e não exigem pontuação mínima. A simulação é opcional e fica disponível após a elegibilidade.
       </p>
     </div>
     <p id="sem-adicionais" class="p-space-md bg-surface-container-low rounded-xl text-on-surface-variant text-body-md" hidden>
-      Este edital não possui critérios adicionais cadastrados.
+      Este edital não possui critérios adicionais cadastrados: a compatibilidade é <strong>não aplicável</strong>.
     </p>
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-space-md" id="requisitos-adicionais"></div>
-    <div id="requisitos" hidden></div>
   </section>
+
+  <!-- ETAPA 2 (opcional): Simulação de compatibilidade -->
+  <section id="secao-compatibilidade" class="flex flex-col gap-space-md" hidden aria-live="polite"></section>
 </div>
+
 <!-- Seção de Acomodação & Vida em Milão (Visual Richness / Bento Split) -->
 
 <!-- CALL TO ACTION PRINCIPAL: Foco Máximo em Conversão -->

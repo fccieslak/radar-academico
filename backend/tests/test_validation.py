@@ -84,6 +84,14 @@ class ValidationTests(unittest.TestCase):
                 Credentials(email="a@b.com", senha=password)
 
 
+    def test_opportunity_allows_missing_proficiency(self):
+        edital = opportunity()
+        edital["proficiencia"] = None
+        self.assertIsNone(Opportunity(**edital).proficiencia)
+        del edital["proficiencia"]
+        self.assertIsNone(Opportunity(**edital).proficiencia)
+
+
 if __name__ == "__main__":
     unittest.main()
 

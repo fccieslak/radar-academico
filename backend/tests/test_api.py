@@ -91,7 +91,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["itens"], [])
         self.assertIn("Altere ou remova", response.json()["mensagem"])
-        self.assertEqual(self.get("/api/oportunidades").json()["total"], 6)
+        self.assertEqual(self.get("/api/oportunidades").json()["total"], 7)
 
     def test_invalid_duration_and_pagination(self):
         for params in ({"min": 12, "max": 6}, {"min": 0}, {"min": "seis"}, {"limite": 101}):

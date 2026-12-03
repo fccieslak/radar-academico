@@ -1,0 +1,503 @@
+[
+  {
+    "id": "milano",
+    "universidade": "Politecnico di Milano",
+    "titulo": "Engenharia e Computação",
+    "cidade": "Milão",
+    "pais": "Itália",
+    "regiao": "Europa",
+    "area": "Engenharia e Tecnologia",
+    "meses": 6,
+    "nivel": "graduação",
+    "idioma": "Inglês",
+    "proficiencia": "B2",
+    "bolsa": "Sem bolsa",
+    "beneficio": "Sem bolsa",
+    "vagas": 4,
+    "ativa": true,
+    "requisitos": [
+      {
+        "campo": "nivel",
+        "rotulo": "Nível acadêmico",
+        "esperado": "graduação",
+        "obrigatorio": true,
+        "peso": 0
+      },
+      {
+        "campo": "i3",
+        "rotulo": "I3 mínimo",
+        "esperado": 7,
+        "obrigatorio": true,
+        "peso": 0
+      },
+      {
+        "campo": "creditos",
+        "rotulo": "Créditos integralizados",
+        "esperado": 40,
+        "obrigatorio": true,
+        "peso": 0
+      },
+      {
+        "campo": "idioma",
+        "rotulo": "Proficiência em Inglês",
+        "esperado": "B2",
+        "obrigatorio": true,
+        "peso": 0
+      },
+      {
+        "campo": "documento",
+        "chave": "historico_escolar",
+        "rotulo": "Histórico escolar",
+        "esperado": "Presente",
+        "obrigatorio": true,
+        "peso": 0
+      }
+    ],
+    "compatibilidade": {
+      "formula": "ponderada",
+      "criterios": [
+        {
+          "tipo": "area",
+          "rotulo": "Experiência na área do edital",
+          "peso": 3
+        },
+        {
+          "tipo": "disciplina",
+          "rotulo": "Aprendizado de Máquina",
+          "disciplina": "Aprendizado de Máquina",
+          "disciplinas_relacionadas": ["Introdução ao Aprendizado de Máquina"],
+          "pesoExperiencia": 2,
+          "pesoDesempenho": 1
+        }
+      ]
+    }
+  },
+  {
+    "id": "munique",
+    "universidade": "TU Munich",
+    "titulo": "Data & AI Mobility Track",
+    "cidade": "Munique",
+    "pais": "Alemanha",
+    "regiao": "Europa",
+    "area": "Ciências Exatas e Computação",
+    "meses": 12,
+    "nivel": "pós-graduação",
+    "idioma": "Inglês",
+    "proficiencia": "C1",
+    "bolsa": "Bolsa integral",
+    "beneficio": "Bolsa DAAD",
+    "vagas": 5,
+    "ativa": true,
+    "requisitos": [
+      {
+        "campo": "nivel",
+        "rotulo": "Nível acadêmico",
+        "esperado": "pós-graduação",
+        "obrigatorio": true,
+        "peso": 0
+      },
+      {
+        "campo": "i3",
+        "rotulo": "I3 mínimo",
+        "esperado": 8,
+        "obrigatorio": true,
+        "peso": 0
+      },
+      {
+        "campo": "creditos",
+        "rotulo": "Créditos integralizados",
+        "esperado": 50,
+        "obrigatorio": true,
+        "peso": 0
+      },
+      {
+        "campo": "idioma",
+        "rotulo": "Proficiência em Inglês",
+        "esperado": "C1",
+        "obrigatorio": true,
+        "peso": 0
+      },
+      {
+        "campo": "documento",
+        "chave": "historico_escolar",
+        "rotulo": "Histórico escolar",
+        "esperado": "Presente",
+        "obrigatorio": true,
+        "peso": 0
+      }
+    ],
+    "compatibilidade": {
+      "formula": "aritmetica",
+      "criterios": [
+        {
+          "tipo": "area",
+          "rotulo": "Experiência na área do edital"
+        }
+      ]
+    }
+  },
+  {
+    "id": "salamanca",
+    "universidade": "Universidade de Salamanca",
+    "titulo": "Gestão Global & Finanças",
+    "cidade": "Salamanca",
+    "pais": "Espanha",
+    "regiao": "Europa",
+    "area": "Negócios, Gestão e Finanças",
+    "meses": 6,
+    "nivel": "graduação",
+    "idioma": "Espanhol",
+    "proficiencia": "B1",
+    "bolsa": "Sem bolsa",
+    "beneficio": "Sem bolsa",
+    "vagas": 6,
+    "ativa": true,
+    "requisitos": [
+      {
+        "campo": "nivel",
+        "rotulo": "Nível acadêmico",
+        "esperado": "graduação",
+        "obrigatorio": true,
+        "peso": 0
+      },
+      {
+        "campo": "i3",
+        "rotulo": "I3 mínimo",
+        "esperado": 7,
+        "obrigatorio": true,
+        "peso": 0
+      },
+      {
+        "campo": "creditos",
+        "rotulo": "Créditos integralizados",
+        "esperado": 40,
+        "obrigatorio": true,
+        "peso": 0
+      },
+      {
+        "campo": "idioma",
+        "rotulo": "Proficiência em Espanhol",
+        "esperado": "B1",
+        "obrigatorio": true,
+        "peso": 0
+      },
+      {
+        "campo": "documento",
+        "chave": "historico_escolar",
+        "rotulo": "Histórico escolar",
+        "esperado": "Presente",
+        "obrigatorio": true,
+        "peso": 0
+      }
+    ],
+    "compatibilidade": {
+      "formula": "aritmetica",
+      "criterios": [
+        {
+          "tipo": "area",
+          "rotulo": "Experiência na área do edital"
+        },
+        {
+          "tipo": "disciplina",
+          "rotulo": "Finanças Corporativas",
+          "disciplina": "Finanças Corporativas",
+          "pesoExperiencia": 1,
+          "pesoDesempenho": 1
+        }
+      ]
+    }
+  },
+  {
+    "id": "paris",
+    "universidade": "Sciences Po",
+    "titulo": "Relações Internacionais",
+    "cidade": "Paris",
+    "pais": "França",
+    "regiao": "Europa",
+    "area": "Ciências Sociais e Relações Internacionais",
+    "meses": 6,
+    "nivel": "graduação",
+    "idioma": "Francês",
+    "proficiencia": "B2",
+    "bolsa": "Bolsa integral",
+    "beneficio": "Bolsa Eiffel",
+    "vagas": 4,
+    "ativa": true,
+    "requisitos": [
+      {
+        "campo": "nivel",
+        "rotulo": "Nível acadêmico",
+        "esperado": "graduação",
+        "obrigatorio": true,
+        "peso": 0
+      },
+      {
+        "campo": "i3",
+        "rotulo": "I3 mínimo",
+        "esperado": 7.5,
+        "obrigatorio": true,
+        "peso": 0
+      },
+      {
+        "campo": "creditos",
+        "rotulo": "Créditos integralizados",
+        "esperado": 40,
+        "obrigatorio": true,
+        "peso": 0
+      },
+      {
+        "campo": "idioma",
+        "rotulo": "Proficiência em Francês",
+        "esperado": "B2",
+        "obrigatorio": true,
+        "peso": 0
+      },
+      {
+        "campo": "documento",
+        "chave": "historico_escolar",
+        "rotulo": "Histórico escolar",
+        "esperado": "Presente",
+        "obrigatorio": true,
+        "peso": 0
+      }
+    ],
+    "compatibilidade": {
+      "formula": "aritmetica",
+      "criterios": []
+    }
+  },
+  {
+    "id": "estocolmo",
+    "universidade": "KTH Royal Institute",
+    "titulo": "Sustentabilidade & Energia",
+    "cidade": "Estocolmo",
+    "pais": "Suécia",
+    "regiao": "Europa",
+    "area": "Engenharia e Tecnologia",
+    "meses": 6,
+    "nivel": "graduação",
+    "idioma": "Inglês",
+    "proficiencia": "B2",
+    "bolsa": "Sem bolsa",
+    "beneficio": "Sem bolsa",
+    "vagas": 4,
+    "ativa": true,
+    "requisitos": [
+      {
+        "campo": "nivel",
+        "rotulo": "Nível acadêmico",
+        "esperado": "graduação",
+        "obrigatorio": true,
+        "peso": 0
+      },
+      {
+        "campo": "i3",
+        "rotulo": "I3 mínimo",
+        "esperado": 8.5,
+        "obrigatorio": true,
+        "peso": 0
+      },
+      {
+        "campo": "creditos",
+        "rotulo": "Créditos integralizados",
+        "esperado": 50,
+        "obrigatorio": true,
+        "peso": 0
+      },
+      {
+        "campo": "idioma",
+        "rotulo": "Proficiência em Inglês",
+        "esperado": "B2",
+        "obrigatorio": true,
+        "peso": 0
+      },
+      {
+        "campo": "documento",
+        "chave": "historico_escolar",
+        "rotulo": "Histórico escolar",
+        "esperado": "Presente",
+        "obrigatorio": true,
+        "peso": 0
+      }
+    ],
+    "compatibilidade": {
+      "formula": "geometrica",
+      "criterios": [
+        {
+          "tipo": "area",
+          "rotulo": "Experiência na área do edital"
+        },
+        {
+          "tipo": "disciplina",
+          "rotulo": "Energias Renováveis",
+          "disciplina": "Energias Renováveis",
+          "pesoExperiencia": 1,
+          "pesoDesempenho": 1
+        }
+      ]
+    }
+  },
+  {
+    "id": "coimbra",
+    "universidade": "Universidade de Coimbra",
+    "titulo": "Inovação & Bioeconomia",
+    "cidade": "Coimbra",
+    "pais": "Portugal",
+    "regiao": "Europa",
+    "area": "Saúde e Bioeconomia",
+    "meses": 12,
+    "nivel": "pós-graduação",
+    "idioma": "Português",
+    "proficiencia": "B2",
+    "bolsa": "Bolsa integral",
+    "beneficio": "Bolsa Santander",
+    "vagas": 5,
+    "ativa": true,
+    "requisitos": [
+      {
+        "campo": "nivel",
+        "rotulo": "Nível acadêmico",
+        "esperado": "pós-graduação",
+        "obrigatorio": true,
+        "peso": 0
+      },
+      {
+        "campo": "i3",
+        "rotulo": "I3 mínimo",
+        "esperado": 7,
+        "obrigatorio": true,
+        "peso": 0
+      },
+      {
+        "campo": "creditos",
+        "rotulo": "Créditos integralizados",
+        "esperado": 40,
+        "obrigatorio": true,
+        "peso": 0
+      },
+      {
+        "campo": "idioma",
+        "rotulo": "Proficiência em Português",
+        "esperado": "B2",
+        "obrigatorio": true,
+        "peso": 0
+      },
+      {
+        "campo": "documento",
+        "chave": "historico_escolar",
+        "rotulo": "Histórico escolar",
+        "esperado": "Presente",
+        "obrigatorio": true,
+        "peso": 0
+      }
+    ],
+    "compatibilidade": {
+      "formula": "aritmetica",
+      "criterios": [
+        {
+          "tipo": "area",
+          "rotulo": "Experiência na área do edital"
+        }
+      ]
+    }
+  },
+  {
+    "id": "demo-compatibilidade",
+    "universidade": "Universidade Demonstração",
+    "titulo": "Teste de Compatibilidade",
+    "cidade": "Toronto",
+    "pais": "Canadá",
+    "regiao": "América do Norte",
+    "area": "Engenharia e Tecnologia",
+    "meses": 6,
+    "nivel": "graduação",
+    "idioma": "Inglês",
+    "proficiencia": "B1",
+    "bolsa": "Bolsa parcial",
+    "beneficio": "CAD 500/mês",
+    "vagas": 3,
+    "ativa": true,
+    "requisitos": [
+      {
+        "campo": "nivel",
+        "rotulo": "Nível acadêmico (graduação)",
+        "esperado": "graduação",
+        "obrigatorio": true,
+        "peso": 0
+      }
+    ],
+    "compatibilidade": {
+      "formula": "ponderada",
+      "criterios": [
+        {
+          "tipo": "area",
+          "rotulo": "Experiência na área do edital",
+          "peso": 3
+        },
+        {
+          "tipo": "disciplina",
+          "rotulo": "Aprendizado de Máquina",
+          "disciplina": "Aprendizado de Máquina",
+          "disciplinas_relacionadas": ["Introdução ao Aprendizado de Máquina"],
+          "pesoExperiencia": 2,
+          "pesoDesempenho": 1
+        },
+        {
+          "tipo": "disciplina",
+          "rotulo": "Finanças Corporativas",
+          "disciplina": "Finanças Corporativas",
+          "pesoExperiencia": 1,
+          "pesoDesempenho": 1
+        }
+      ]
+    }
+  },
+  {
+    "id": "demo-extensao",
+    "universidade": "Universidade Demonstração",
+    "titulo": "Mobilidade em Extensão Universitária",
+    "cidade": "Porto",
+    "pais": "Portugal",
+    "regiao": "Europa",
+    "area": "Engenharia e Tecnologia",
+    "meses": 12,
+    "nivel": "graduação",
+    "idioma": "Português",
+    "bolsa": "Bolsa parcial",
+    "beneficio": "€ 400/mês",
+    "vagas": 3,
+    "ativa": true,
+    "requisitos": [
+      {
+        "campo": "i3",
+        "rotulo": "I3 mínimo",
+        "esperado": 7,
+        "obrigatorio": true
+      },
+      {
+        "campo": "horas_extensao",
+        "rotulo": "Total de horas de atividades de extensão",
+        "esperado": 100,
+        "obrigatorio": true
+      },
+      {
+        "campo": "documento",
+        "chave": "historico_escolar",
+        "rotulo": "Histórico escolar",
+        "esperado": "Presente",
+        "obrigatorio": true
+      }
+    ],
+    "compatibilidade": {
+      "formula": "aritmetica",
+      "criterios": [
+        {
+          "tipo": "disciplina",
+          "rotulo": "Experiência em Aprendizado de Máquina",
+          "disciplina": "Aprendizado de Máquina",
+          "disciplinas_relacionadas": ["Introdução ao Aprendizado de Máquina"]
+        }
+      ]
+    }
+  }
+]

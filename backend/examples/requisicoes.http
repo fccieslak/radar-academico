@@ -1,0 +1,79 @@
+@base = http://127.0.0.1:8001
+@token = COLE_O_ACCESS_TOKEN_AQUI
+
+### 1. Cadastro
+POST {{base}}/api/auth/cadastro
+Content-Type: application/json
+
+{"nome":"Beatriz Lima","email":"beatriz@example.com","senha":"senha-de-exemplo-123"}
+
+### 2. Login; copie access_token para a variável token acima
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{"email":"beatriz@example.com","senha":"senha-de-exemplo-123"}
+
+### 3. UC02 — filtros simultâneos; resultado: Milão
+GET {{base}}/api/oportunidades?pais=It%C3%A1lia&idioma=Ingl%C3%AAs&nivel=gradua%C3%A7%C3%A3o&min=6&max=6
+Authorization: Bearer {{token}}
+
+### 4. UC02 — busca vazia com orientação
+GET {{base}}/api/oportunidades?pais=Jap%C3%A3o&idioma=Espanhol
+Authorization: Bearer {{token}}
+
+### 5. UC02 — parâmetro não suportado; HTTP 422
+GET {{base}}/api/oportunidades?orientador=Fulano
+Authorization: Bearer {{token}}
+
+### 6. UC01 — simulação bloqueada para perfil incompleto (HTTP 409)
+POST {{base}}/api/oportunidades/milano/simulacoes
+Authorization: Bearer {{token}}
+
+### 7. Completar perfil
+PUT {{base}}/api/perfil
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "nome": "Beatriz Lima",
+  "nivel": "graduação",
+  "i3": 8.4,
+  "creditos": 58,
+  "idiomas": {"Inglês": "B2"},
+  "experiencias": ["Engenharia e Tecnologia"],
+  "disciplinas": ["Aprendizado de Máquina"],
+  "conceitos": {"Aprendizado de Máquina": "B"}
+}
+
+### Anexar histórico escolar (ajuste o caminho para seu PDF)
+PUT {{base}}/api/perfil/historico-escolar
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=radar-historico
+
+--radar-historico
+Content-Disposition: form-data; name="arquivo"; filename="historico-escolar.pdf"
+Content-Type: application/pdf
+
+< ./historico-escolar.pdf
+--radar-historico--
+
+### Registrar avaliação de elegibilidade sem criar simulação
+POST {{base}}/api/oportunidades/milano/elegibilidade
+Authorization: Bearer {{token}}
+
+### 8. UC01 — compatível, com índice 97 e candidatura habilitada
+POST {{base}}/api/oportunidades/milano/simulacoes
+Authorization: Bearer {{token}}
+
+### 9. Histórico — contém a simulação concluída
+GET {{base}}/api/simulacoes
+Authorization: Bearer {{token}}
+
+### Histórico de avaliações de elegibilidade
+GET {{base}}/api/avaliacoes-elegibilidade
+Authorization: Bearer {{token}}
+
+### 10. Encerrar sessão
+POST {{base}}/api/auth/logout
+Authorization: Bearer {{token}}
+
